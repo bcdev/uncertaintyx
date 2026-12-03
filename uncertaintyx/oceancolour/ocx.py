@@ -22,6 +22,7 @@ color sensors - OC4, OC5 & OC6. Remote Sensing of Environment,
 
 from typing import Literal
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -29,6 +30,88 @@ from ..m.jax import ToM
 from ..math.jax import fuzzy_gt
 from ..math.jax import gumbel_uncertainty
 from ..math.jax import softmax
+
+__all__ = ["CI", "OCx", "OCI"]
+
+
+@jax.jit
+def blend(bounds, chl_ci, chl_oc):
+    """
+    Returns a blended chlorophyll concentration.
+
+    The blending is only meaningful if the chlorophyll
+    concentration (CI) is within the given bounds.
+
+    :param bounds: The bounds.
+    :param chl_ci: The chlorophyll concentration (CI).
+    :param chl_oc: The chlorophyll concentration (OCx).
+    :returns: The blended chlorophyll concentration.
+    """
+    ti = bounds[1] - chl_ci
+    tx = chl_ci - bounds[0]
+    return (chl_ci * ti + chl_oc * tx) / (bounds[1] - bounds[0])
+
+
+@jax.jit
+def max_band_ratio(x):
+    """Returns the maximum band ratio."""
+    return jnp.nanmax(x[:-1]) / x[-1]
+
+
+@jax.jit
+def max_band_ratio_fuzzy(x, u):
+    """
+    Returns the maximum band ratio as a tuple of ratios and
+    probabilistic weights.
+    """
+    w = softmax(x[:-1], gumbel_uncertainty(u[:-1]))
+    b = jnp.where(w > 0.0, x[:-1], x[-1]) / x[-1]
+    return b, w
+
+
+@jax.jit
+def maybe_adjust(g, G, U):  # noqa: N806
+    r"""
+    Adjusts a remote sensing reflectance in the green
+    waveband, if its central wavelength is not within
+    :math:`555 \pm 2 \mathrm{nm}`.
+
+    :param g: The central wavelength (nm) of the green waveband.
+    :param G: The remote sensing reflectance (sr-1).
+    :param U: The remote sensing reflectance uncertainty (sr-1).
+    :returns: The adjusted remote sensing reflectance (sr-1).
+    """
+
+    def adjust(coefficients):
+        """Adjusts remote sensing reflectance."""
+        t, a, b, c, d = coefficients
+        return fuzzy_gt(t - G, 10.0 ** (a * jnp.log10(G) - b), c * G - d, U)
+
+    coefficients = jnp.asarray(
+        [
+            [0.001723, 0.986, 0.081495, 1.031, 0.000216],
+            [0.001597, 0.988, 0.062195, 1.014, 0.000128],
+            [0.001148, 1.023, -0.103624, 0.979, -0.000121],
+            [0.000891, 1.039, -0.183044, 0.971, -0.000170],
+        ]
+    )
+    return jnp.where(
+        g < 547.5,
+        adjust(coefficients[0]),
+        jnp.where(
+            g < 553.0,
+            adjust(coefficients[1]),
+            jnp.where(
+                g > 562.5,
+                adjust(coefficients[3]),
+                jnp.where(
+                    g > 557.0,
+                    adjust(coefficients[2]),
+                    G,
+                ),
+            ),
+        ),
+    )
 
 
 class CI(ToM):
@@ -62,61 +145,22 @@ class CI(ToM):
                 x = (\lambda, R_\mathrm{rs}(\lambda), U_\mathrm{rs}(\lambda))
                 \in \mathbb{R}^{3 \times 3}
 
-            with standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
+            with remote sensing reflectance :math:`R_\mathrm{rs}(\lambda)`
+            and standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
             the function inputs. If uncertainties are provided, green band
             remote sensing reflectance corrections are weighted by the
-            probability of the threshold condition holding.
+            probability of the correction threshold condition holding.
 
             :param p: The parameters :math:`p \in \mathbb{R}^{2}`.
             :param x: The inputs :math:`x`.
             :returns: The chlorophyll concentration (mg m-3).
             """
-
-            def maybe_convert(g, G, U):  # noqa: N806
-                r"""
-                Converts remote sensing reflectance in the green
-                waveband, if its central wavelength is not within
-                :math:`555 \pm 2 \mathrm{nm}`.
-                """
-                c = jnp.asarray(
-                    [
-                        [0.001723, 0.986, 0.081495, 1.031, 0.000216],
-                        [0.001597, 0.988, 0.062195, 1.014, 0.000128],
-                        [0.001148, 1.023, -0.103624, 0.979, -0.000121],
-                        [0.000891, 1.039, -0.183044, 0.971, -0.000170],
-                    ]
-                )
-                # noinspection PyTypeChecker
-                return jnp.where(
-                    g < 547.5,
-                    convert(c[0], G, U),
-                    jnp.where(
-                        g < 553.0,
-                        convert(c[1], G, U),
-                        jnp.where(
-                            g > 562.5,
-                            convert(c[3], G, U),
-                            jnp.where(
-                                g > 557.0,
-                                convert(c[2], G, U),
-                                G,
-                            ),
-                        ),
-                    ),
-                )
-
-            def convert(c, x, u):
-                sw, a1, b1, a2, b2 = c
-                return fuzzy_gt(
-                    sw - x, 10.0 ** (a1 * jnp.log10(x) - b1), a2 * x - b2, u
-                )
-
             a0, a1 = p
             b = x[0, 0]
             g = x[0, 1]
             r = x[0, 2]
             B = x[1, 0]  # noqa: N806
-            G = maybe_convert(  # noqa: N806
+            G = maybe_adjust(  # noqa: N806
                 g, x[1, 1], x[2, 1] if x.shape[0] == 3 else 0.0
             )
             R = x[1, 2]  # noqa: N806
@@ -168,7 +212,8 @@ class OCx(ToM):
                 x = (R_\mathrm{rs}(\lambda), U_\mathrm{rs}(\lambda))
                 \in \mathbb{R}^{2 \times m}
 
-            with standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
+            with remote sensing reflectance :math:`R_\mathrm{rs}(\lambda)`
+            and standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
             the function inputs. If uncertainties are provided, blue-to-green
             band ratio polynomials are weighted by the probability of the
             maximum condition holding.
@@ -178,13 +223,14 @@ class OCx(ToM):
             :returns: The chlorophyll concentration (mg m-3).
             """
             if x.ndim == 1:
-                b = jnp.log10(jnp.nanmax(x[:-1]) / x[-1])
-                chl =  10.0 ** jnp.polyval(p[::-1], b)
+                b = max_band_ratio(x)
+                log_chl = jnp.polyval(p[::-1], jnp.log10(b))
+                chl = 10.0**log_chl
             else:
                 R, U = x  # noqa: N806
-                w = softmax(R[:-1], gumbel_uncertainty(U[:-1]))
-                b = jnp.log10(jnp.where(w > 0.0, R[:-1], 1.0) / R[-1])
-                chl = 10.0 ** jnp.dot(w, jnp.polyval(p[::-1], b))
+                b, w = max_band_ratio_fuzzy(R, U)
+                log_chl = jnp.polyval(p[::-1], jnp.log10(b))
+                chl = 10.0 ** jnp.dot(w, log_chl)
             return chl
 
         super().__init__(f)
@@ -294,7 +340,8 @@ class OCI(ToM):
                 x = (\lambda, R_\mathrm{rs}(\lambda), U_\mathrm{rs}(\lambda))
                 \in \mathbb{R}^{3 \times m}
 
-            with standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
+            with remote sensing reflectance :math:`R_\mathrm{rs}(\lambda)`
+            and standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
             the function inputs.
 
             :param p: The parameters :math:`p \in \mathbb{R}^{k}`.
@@ -302,20 +349,12 @@ class OCI(ToM):
             :returns: The chlorophyll concentration (mg m-3).
             """
 
-            def blend(p, chl_ci, chl_oc):
-                """
-                Returns the blended chlorophyll concentration.
+            p_ci, p_oc = p[2:4], p[4:9]
+            x_ci, x_oc = x[:, [b, -2, -1]], jnp.squeeze(x[1:, 0:-1])
 
-                The blending is only meaningful if CI chlorophyll is
-                within the threshold interval.
-                """
-                ti = p[1] - chl_ci
-                tx = chl_ci - p[0]
-                return (chl_ci * ti + chl_oc * tx) / (p[1] - p[0])
-
-            chl_ci = ci.f(p[2:4], x[:, [b, -2, -1]])
-            chl_oc = oc.f(p[4:9], jnp.squeeze(x[1:, :-1]))
-            chl = jnp.where(  # no fuzzy in-range
+            chl_ci = ci.f(p_ci, x_ci)
+            chl_oc = oc.f(p_oc, x_oc)
+            chl = jnp.where(
                 chl_ci < p[0],
                 chl_ci,
                 jnp.where(chl_ci > p[1], chl_oc, blend(p, chl_ci, chl_oc)),
