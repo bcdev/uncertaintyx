@@ -7,7 +7,7 @@ from importlib import resources
 import numpy as np
 import pandas as pd
 
-from uncertaintyx.oceancolour.carbon import MaranonOCI
+from uncertaintyx.apps.phytoplankton import MaranonOCI
 
 
 def read_owt_data(
@@ -47,7 +47,7 @@ class MaranonTest(unittest.TestCase):
         model and the OCI chlorophyll algorithm.
         """
         w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.oceancolour", "owt.csv"
+            "test.resources.applications", "owt.csv"
         )
         W = np.broadcast_to(w, (M, m))  # noqa : N806
         U = np.asarray(  # noqa : N806

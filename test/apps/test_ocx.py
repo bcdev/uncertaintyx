@@ -7,9 +7,9 @@ from importlib import resources
 import numpy as np
 import pandas as pd
 
-from uncertaintyx.oceancolour.ocx import CI
-from uncertaintyx.oceancolour.ocx import OCx
-from uncertaintyx.oceancolour.ocx import OCI
+from uncertaintyx.apps.ocx import CI
+from uncertaintyx.apps.ocx import OCI
+from uncertaintyx.apps.ocx import OCx
 
 
 def read_owt_data(
@@ -41,7 +41,7 @@ class OceanColourTest(unittest.TestCase):
     def test_ci(self):
         """Tests the chlorophyll index (CI) model function."""
         w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.oceancolour", "owt.csv"
+            "test.resources.applications", "owt.csv"
         )
         W = np.broadcast_to(w, (M, m))  # noqa : N806
 
@@ -98,7 +98,7 @@ class OceanColourTest(unittest.TestCase):
     def test_oc4(self):
         """Tests the OC4 model function."""
         _, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.oceancolour", "owt.csv"
+            "test.resources.applications", "owt.csv"
         )
 
         f = OCx()
@@ -146,7 +146,7 @@ class OceanColourTest(unittest.TestCase):
     def test_oci(self):
         """Tests the OCI model function."""
         w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.oceancolour", "owt.csv"
+            "test.resources.applications", "owt.csv"
         )
         W = np.broadcast_to(w, (M, m))  # noqa : N806
 

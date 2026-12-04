@@ -8,11 +8,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from uncertaintyx.apps.supacool import AtmosphericCorrection
+from uncertaintyx.apps.supacool import AtmosphericSimulation
+from uncertaintyx.apps.supacool import HSI
 from uncertaintyx.f.jax import ToF
 from uncertaintyx.m.jax import ToM
-from uncertaintyx.oceancolour.supacool import AtmosphericCorrection
-from uncertaintyx.oceancolour.supacool import AtmosphericSimulation
-from uncertaintyx.oceancolour.supacool import HSI
 from uncertaintyx.plot.plots import LinePlot
 
 PAD_WITH_BOOST = 6
@@ -96,7 +96,7 @@ def get_rra(wav: np.ndarray, toa: np.ndarray) -> tuple[np.ndarray, ...]:
     (
         a,
         b,
-    ) = read_chime_data("test.resources.oceancolour", "chime_rra.csv")
+    ) = read_chime_data("test.resources.applications", "chime_rra.csv")
     ell = 3.95 - 0.57 * np.log(wav)
     """The aquatic-to-terrestrial reference radiance ratio."""
     terrest = 0.025 + 150.0 / (a + b)
@@ -115,7 +115,7 @@ def get_snr(wav: np.ndarray, toa: np.ndarray) -> tuple[np.ndarray, ...]:
     (
         g,
         n,
-    ) = read_chime_data("test.resources.oceancolour", "chime_snr.csv")
+    ) = read_chime_data("test.resources.applications", "chime_snr.csv")
     ell = 3.95 - 0.57 * np.log(wav)
     """The aquatic-to-terrestrial reference radiance ratio."""
     terrest = g / np.sqrt(n + 1.0)
@@ -177,7 +177,7 @@ class SpectrumTest(unittest.TestCase):
         self.assertIsInstance(f, ToM)
 
         y_s, u_s, _, _ = read_boost_data_padded(
-            "test.resources.oceancolour", "hyperboost.csv"
+            "test.resources.applications", "hyperboost.csv"
         )
         y_t = f.eval(f.prior(), y_s)
         self.assertIsInstance(y_t, np.ndarray)
