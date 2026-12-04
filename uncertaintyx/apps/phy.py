@@ -1,11 +1,17 @@
 #  Copyright (c) Brockmann Consult GmbH, 2026.
 #  License: MIT
+"""
+This module provides functions and empirical model functions used on
+ESA's Phytoplankton CCI project.
+"""
 
 import jax.numpy as jnp
 import numpy as np
 
 from .ocx import OCI
 from ..m.jax import ToM
+
+__all__ = ["Maranon", "MaranonOCI"]
 
 
 class Maranon(ToM):

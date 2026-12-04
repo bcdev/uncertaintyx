@@ -8,15 +8,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from uncertaintyx.apps.qaa import E
 from uncertaintyx.apps.qaa import QAA
-from uncertaintyx.apps.qaa import S
 from uncertaintyx.fit.eiv.jax import EIV
 from uncertaintyx.fit.randomsampling import Bootstrap
 from uncertaintyx.fit.regression import HomoscedasticRegression
 from uncertaintyx.plot.plots import MatrixPlot
 from uncertaintyx.plot.plots import RegressionPlot
 from uncertaintyx.tyx import Fitted
+from . import read_owt_data
 
 AW = np.array([[0.00473, 0.00635, 0.01500, 0.03250, 0.05960, 0.43900]])
 """
@@ -47,29 +46,6 @@ def matrix(result: Fitted, a: Any, b: Any, n: int = 1000) -> np.ndarray:
     return np.squeeze(result.ycov_p(np.linspace(a, b, n).reshape(1, n)))
 
 
-def read_owt_data(
-    package: str, filename: str
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, int]:
-    """
-    Returns the optical water types (OWT) data table.
-
-    :param package: The package name.
-    :param filename: The filename.
-    :returns: The data table.
-    """
-    with resources.path(package, filename) as resource:
-        rows = []
-        with open(resource) as r:
-            df = pd.read_csv(r, sep=";", header=None, index_col=0)
-            for name, _ in df.items():
-                rows.append(df[name].values)
-            data = np.stack(rows, axis=-1)
-    wav = data[0, :6]
-    rrs = data[1:, :6]
-    unc = data[1:, 6:]
-    return wav, rrs, unc, rrs.shape[0], rrs.shape[1]
-
-
 def read_plot_data(
     package: str, filename: str
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -92,7 +68,7 @@ def read_test_data(
     package: str, filename: str
 ) -> tuple[np.ndarray, int, int]:
     """
-    Returns resource data table.
+    Returns a test data table.
 
     :param package: The package name.
     :param filename: The filename.
@@ -146,10 +122,13 @@ class QaaTest(unittest.TestCase):
         Tests the bootstrap method by fitting an empirical model functions
         to published data (Lee et al., 2010, Figure 2).
         """
-        x, y = read_plot_data("test.resources.applications", "fig2.csv")
+        x, y = read_plot_data("test.resources.qaa", "fig2.csv")
+
+        # noinspection PyProtectedMember
+        from uncertaintyx.apps.qaa import EtaModel
 
         result = Bootstrap(HomoscedasticRegression(EIV())).fit(
-            E(), x, y, up=np.array([0.5, 0.5, 0.5])
+            EtaModel(), x, y, up=np.array([0.5, 0.5, 0.5])
         )
 
         self.assertEqual(0, result.info)
@@ -195,9 +174,12 @@ class QaaTest(unittest.TestCase):
         Tests the bootstrap method by fitting an empirical model function
         to published data (Lee et al., 2010, Figure 3).
         """
-        x, y = read_plot_data("test.resources.applications", "fig3.csv")
+        x, y = read_plot_data("test.resources.qaa", "fig3.csv")
 
-        result = Bootstrap(HomoscedasticRegression(EIV())).fit(S(), x, y)
+        # noinspection PyProtectedMember
+        from uncertaintyx.apps.qaa import SModel
+
+        result = Bootstrap(HomoscedasticRegression(EIV())).fit(SModel(), x, y)
 
         self.assertEqual(0, result.info)
         self.assertAlmostEqual(0.015, result.popt[0], delta=0.005)
@@ -299,7 +281,7 @@ class QaaTest(unittest.TestCase):
         the reference Excel sheet (TBC).
         """
         R, M, m = read_test_data(  # noqa: N806
-            "test.resources.applications", "rrs.csv"
+            "test.resources.qaa", "rrs.csv"
         )
         f = QAA()
         x = np.stack(
@@ -315,7 +297,7 @@ class QaaTest(unittest.TestCase):
         y = f.eval(p, x)
 
         A, _, n = read_test_data(  # noqa: N806
-            "test.resources.applications", "a.csv"
+            "test.resources.qaa", "a.csv"
         )
         a = y[:, 0, :]
         for i in range(M):
@@ -331,9 +313,7 @@ class QaaTest(unittest.TestCase):
         """
         Test QAA on optical water type (OWT) classes.
         """
-        w, R, u, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, u, M, m = read_owt_data()  # noqa : N806
         W = np.broadcast_to(w, (M, m))  # noqa : N806
 
         f = QAA()

@@ -13,6 +13,8 @@ import numpy as np
 from ..m.jax import ToM
 from ..math.jax import fuzzy_gt
 
+__all__ = ["QAA"]
+
 
 class QAA(ToM):
     r"""
@@ -376,10 +378,13 @@ class QAA(ToM):
         return np.asarray([p for _, p in params.items()])
 
 
-class E(ToM):
+class EtaModel(ToM):
     r"""
     Empirical model function to fit data in Lee et al. (2010, Figure 2)
-    for the :math:`\eta` coefficient.
+    for the :math:`\eta` model.
+
+    In Ocean Colour terms, :math:`\eta` represents the spectral
+    backscattering slope.
     """
 
     def __init__(self):
@@ -399,10 +404,13 @@ class E(ToM):
         return np.asarray([2.0, 1.2, 0.9])
 
 
-class S(ToM):
+class SModel(ToM):
     r"""
     Empirical model function to fit data in Lee et al. (2010, Figure 3)
-    for the :math:`S` coefficient.
+    for the :math:`S` model.
+
+    In Ocean Colour terms, :math:`S` represents the spectral absorption
+    slope.
     """
 
     def __init__(self):

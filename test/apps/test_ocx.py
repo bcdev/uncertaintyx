@@ -2,37 +2,13 @@
 #  License: MIT
 
 import unittest
-from importlib import resources
 
 import numpy as np
-import pandas as pd
 
 from uncertaintyx.apps.ocx import CI
 from uncertaintyx.apps.ocx import OCI
 from uncertaintyx.apps.ocx import OCx
-
-
-def read_owt_data(
-    package: str, filename: str
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, int]:
-    """
-    Returns the optical water types (OWT) data table.
-
-    :param package: The package name.
-    :param filename: The filename.
-    :returns: The data table.
-    """
-    with resources.path(package, filename) as resource:
-        rows = []
-        with open(resource) as r:
-            df = pd.read_csv(r, sep=";", header=None, index_col=0)
-            for name, _ in df.items():
-                rows.append(df[name].values)
-            data = np.stack(rows, axis=-1)
-    wav = data[0, :6]
-    rrs = data[1:, :6]
-    unc = data[1:, 6:]
-    return wav, rrs, unc, rrs.shape[0], rrs.shape[1]
+from . import read_owt_data
 
 
 class OceanColourTest(unittest.TestCase):
@@ -40,9 +16,7 @@ class OceanColourTest(unittest.TestCase):
 
     def test_ci(self):
         """Tests the chlorophyll index (CI) model function."""
-        w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, _, M, m = read_owt_data()  # noqa : N806
         W = np.broadcast_to(w, (M, m))  # noqa : N806
 
         f = CI()
@@ -97,9 +71,7 @@ class OceanColourTest(unittest.TestCase):
 
     def test_oc4(self):
         """Tests the OC4 model function."""
-        _, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        _, R, _, M, m = read_owt_data()  # noqa : N806
 
         f = OCx()
         x = R[:, 1:-1]
@@ -145,9 +117,7 @@ class OceanColourTest(unittest.TestCase):
 
     def test_oci(self):
         """Tests the OCI model function."""
-        w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, _, M, m = read_owt_data()  # noqa : N806
         W = np.broadcast_to(w, (M, m))  # noqa : N806
 
         f = OCI()

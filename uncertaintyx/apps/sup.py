@@ -15,6 +15,8 @@ import numpy as np
 from uncertaintyx.f.jax import ToF
 from uncertaintyx.m.jax import ToM
 
+__all__ = ["AtmosphericCorrection", "AtmosphericSimulation", "HSI"]
+
 
 def P_a(m: Any = -1.0, g: Any = 0.7):  # noqa: N806
     """

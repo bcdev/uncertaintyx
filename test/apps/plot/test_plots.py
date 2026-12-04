@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from uncertaintyx.apps.ocx import OCI
-from uncertaintyx.apps.phytoplankton import MaranonOCI
+from uncertaintyx.apps.phy import MaranonOCI
 from uncertaintyx.apps.plot.plots import WaterClassLinePlot
 from uncertaintyx.apps.plot.plots import WaterClassScatterPlot
 from uncertaintyx.fit.eiv.jax import EIV
@@ -20,30 +20,7 @@ from uncertaintyx.m.jax import Linear
 from uncertaintyx.plot.plots import MatrixPlot
 from uncertaintyx.plot.plots import TrendPlot
 from uncertaintyx.tyx import Fitted
-
-
-def read_owt_data(
-    package: str, filename: str
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, int]:
-    """
-    Returns the optical water types (OWT) data table.
-
-    :param package: The package name.
-    :param filename: The filename.
-    :returns: The data table.
-    """
-    with resources.path(package, filename) as resource:
-        rows = []
-        with open(resource) as r:
-            df = pd.read_csv(r, sep=";", header=None, index_col=0)
-            for name, _ in df.items():
-                rows.append(df[name].values)
-            data = np.stack(rows, axis=-1)
-    wav = data[0, :6]
-    rrs = data[1:, :6]
-    unc = data[1:, 6:]
-
-    return wav, rrs, unc, rrs.shape[0], rrs.shape[1]
+from .. import read_owt_data
 
 
 def elasticity(x: np.ndarray, y: np.ndarray, g: np.ndarray) -> np.ndarray:
@@ -89,7 +66,7 @@ class TrendPlotTest(unittest.TestCase):
 
     def test_trend_poc(self):
         x, y, u, n = read_time_series_data(
-            "test.resources.applications",
+            "test.resources.phy",
             "global_v6_4km_mld_filled_poc_monthly.csv",
         )
         x = x.reshape((n, 1))
@@ -149,10 +126,10 @@ class TrendPlotTest(unittest.TestCase):
             title="Particulate organic carbon (1998 - 2024)",
         )
 
-    def test_trend_pp(self):
+    def test_trend_npp(self):
         x, y, u, n = read_time_series_data(
-            "test.resources.applications",
-            "global_v6_4km_zeu_filled_pp_monthly.csv",
+            "test.resources.phy",
+            "global_v6_4km_zeu_filled_npp_monthly.csv",
         )
         x = x.reshape((n, 1))
         y = y.reshape((n, 1))
@@ -216,9 +193,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
     """Tests plotting water classes."""
 
     def test_plot_water_classes(self):
-        w, R, u, _, _ = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, u, _, _ = read_owt_data()  # noqa : N806
 
         fig = WaterClassLinePlot("paper").plot(
             w,
@@ -234,9 +209,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
         self.assertIsNotNone(fig)
 
     def test_plot_chlorophyll_elasticity(self):
-        w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, _, M, m = read_owt_data()  # noqa : N806
         W = np.broadcast_to(w, (M, m))  # noqa : N806
         U = np.asarray(  # noqa : N806
             [[0.05, 0.05, 0.05, 0.10, 0.20]] * R[:, 1:]
@@ -260,9 +233,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
         self.assertIsNotNone(fig)
 
     def test_plot_phytoplankton_elasticity(self):
-        w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, _, M, m = read_owt_data()  # noqa : N806
         W = np.broadcast_to(w, (M, m))  # noqa : N806
         U = np.asarray(  # noqa : N806
             [[0.05, 0.05, 0.05, 0.10, 0.20]] * R[:, 1:]
@@ -290,9 +261,7 @@ class WaterClassScatterPlotTest(unittest.TestCase):
     """Tests plotting water classes."""
 
     def test_plot_chlorophyll_uncertainty(self):
-        w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, _, M, m = read_owt_data()  # noqa : N806
         W = np.broadcast_to(w, (M, m))  # noqa : N806
         U = np.asarray(  # noqa : N806
             [[0.05, 0.05, 0.05, 0.10, 0.20]] * R[:, 1:]
@@ -325,9 +294,7 @@ class WaterClassScatterPlotTest(unittest.TestCase):
         self.assertIsNotNone(fig)
 
     def test_plot_phytoplankton_uncertainty(self):
-        w, R, _, M, m = read_owt_data(  # noqa : N806
-            "test.resources.applications", "owt.csv"
-        )
+        w, R, _, M, m = read_owt_data()  # noqa : N806
         W = np.broadcast_to(w, (M, m))  # noqa : N806
         U = np.asarray(  # noqa : N806
             [[0.05, 0.05, 0.05, 0.10, 0.20]] * R[:, 1:]
