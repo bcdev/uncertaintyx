@@ -20,7 +20,6 @@ from uncertaintyx.m.jax import Linear
 from uncertaintyx.plot.plots import MatrixPlot
 from uncertaintyx.plot.plots import TrendPlot
 from uncertaintyx.tyx import Fitted
-from .. import read_owt_data
 
 
 def elasticity(x: np.ndarray, y: np.ndarray, g: np.ndarray) -> np.ndarray:
@@ -35,6 +34,29 @@ def matrix(result: Fitted, domain: tuple[Any, Any], n: int) -> np.ndarray:
     return np.squeeze(
         result.ycov_p(np.linspace(domain[0], domain[1], n).reshape(1, n))
     )
+
+
+def read_owt_data(
+    package: str = "test.apps.resources.cci", filename: str = "owt.csv"
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, int]:
+    """
+    Returns the optical water types (OWT) data table.
+
+    :param package: The package name.
+    :param filename: The filename.
+    :returns: The data table.
+    """
+    with resources.path(package, filename) as resource:
+        rows = []
+        with open(resource) as r:
+            df = pd.read_csv(r, sep=";", header=None, index_col=0)
+            for name, _ in df.items():
+                rows.append(df[name].values)
+            data = np.stack(rows, axis=-1)
+    wav = data[0, :6]
+    rrs = data[1:, :6]
+    unc = data[1:, 6:]
+    return wav, rrs, unc, rrs.shape[0], rrs.shape[1]
 
 
 def read_time_series_data(
@@ -66,7 +88,7 @@ class TrendPlotTest(unittest.TestCase):
 
     def test_trend_poc(self):
         x, y, u, n = read_time_series_data(
-            "test.resources.phy",
+            "test.apps.resources.phy",
             "global_v6_4km_mld_filled_poc_monthly.csv",
         )
         x = x.reshape((n, 1))
@@ -128,7 +150,7 @@ class TrendPlotTest(unittest.TestCase):
 
     def test_trend_npp(self):
         x, y, u, n = read_time_series_data(
-            "test.resources.phy",
+            "test.apps.resources.phy",
             "global_v6_4km_zeu_filled_npp_monthly.csv",
         )
         x = x.reshape((n, 1))

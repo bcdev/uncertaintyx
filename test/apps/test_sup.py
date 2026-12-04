@@ -93,10 +93,7 @@ def get_rra(wav: np.ndarray, toa: np.ndarray) -> tuple[np.ndarray, ...]:
     Returns the CHIME relative radiometric accuracy at the
     top of the atmosphere.
     """
-    (
-        a,
-        b,
-    ) = read_chime_data("test.resources.sup", "chime_rra.csv")
+    a, b = read_chime_data("test.apps.resources.sup", "chime_rra.csv")
     ell = 3.95 - 0.57 * np.log(wav)
     """The aquatic-to-terrestrial reference radiance ratio."""
     terrest = 0.025 + 150.0 / (a + b)
@@ -112,10 +109,7 @@ def get_snr(wav: np.ndarray, toa: np.ndarray) -> tuple[np.ndarray, ...]:
     Returns the CHIME signal-to-noise ratio at the
     top of the atmosphere.
     """
-    (
-        g,
-        n,
-    ) = read_chime_data("test.resources.sup", "chime_snr.csv")
+    g, n = read_chime_data("test.apps.resources.sup", "chime_snr.csv")
     ell = 3.95 - 0.57 * np.log(wav)
     """The aquatic-to-terrestrial reference radiance ratio."""
     terrest = g / np.sqrt(n + 1.0)
@@ -177,7 +171,7 @@ class SpectrumTest(unittest.TestCase):
         self.assertIsInstance(f, ToM)
 
         y_s, u_s, _, _ = read_boost_data_padded(
-            "test.resources.sup", "hyperboost.csv"
+            "test.apps.resources.sup", "hyperboost.csv"
         )
         y_t = f.eval(f.prior(), y_s)
         self.assertIsInstance(y_t, np.ndarray)

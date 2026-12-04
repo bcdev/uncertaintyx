@@ -15,7 +15,6 @@ from uncertaintyx.fit.regression import HomoscedasticRegression
 from uncertaintyx.plot.plots import MatrixPlot
 from uncertaintyx.plot.plots import RegressionPlot
 from uncertaintyx.tyx import Fitted
-from . import read_owt_data
 
 AW = np.array([[0.00473, 0.00635, 0.01500, 0.03250, 0.05960, 0.43900]])
 """
@@ -44,6 +43,29 @@ def matrix(result: Fitted, a: Any, b: Any, n: int = 1000) -> np.ndarray:
     Returns the variance-covariance matrix of the fitted curve.
     """
     return np.squeeze(result.ycov_p(np.linspace(a, b, n).reshape(1, n)))
+
+
+def read_owt_data(
+    package: str = "test.apps.resources.cci", filename: str = "owt.csv"
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, int]:
+    """
+    Returns the optical water types (OWT) data table.
+
+    :param package: The package name.
+    :param filename: The filename.
+    :returns: The data table.
+    """
+    with resources.path(package, filename) as resource:
+        rows = []
+        with open(resource) as r:
+            df = pd.read_csv(r, sep=";", header=None, index_col=0)
+            for name, _ in df.items():
+                rows.append(df[name].values)
+            data = np.stack(rows, axis=-1)
+    wav = data[0, :6]
+    rrs = data[1:, :6]
+    unc = data[1:, 6:]
+    return wav, rrs, unc, rrs.shape[0], rrs.shape[1]
 
 
 def read_plot_data(
@@ -122,7 +144,7 @@ class QaaTest(unittest.TestCase):
         Tests the bootstrap method by fitting an empirical model functions
         to published data (Lee et al., 2010, Figure 2).
         """
-        x, y = read_plot_data("test.resources.qaa", "fig2.csv")
+        x, y = read_plot_data("test.apps.resources.qaa", "fig2.csv")
 
         # noinspection PyProtectedMember
         from uncertaintyx.apps.qaa import EtaModel
@@ -174,7 +196,7 @@ class QaaTest(unittest.TestCase):
         Tests the bootstrap method by fitting an empirical model function
         to published data (Lee et al., 2010, Figure 3).
         """
-        x, y = read_plot_data("test.resources.qaa", "fig3.csv")
+        x, y = read_plot_data("test.apps.resources.qaa", "fig3.csv")
 
         # noinspection PyProtectedMember
         from uncertaintyx.apps.qaa import SModel
@@ -281,7 +303,7 @@ class QaaTest(unittest.TestCase):
         the reference Excel sheet (TBC).
         """
         R, M, m = read_test_data(  # noqa: N806
-            "test.resources.qaa", "rrs.csv"
+            "test.apps.resources.qaa", "rrs.csv"
         )
         f = QAA()
         x = np.stack(
@@ -297,7 +319,7 @@ class QaaTest(unittest.TestCase):
         y = f.eval(p, x)
 
         A, _, n = read_test_data(  # noqa: N806
-            "test.resources.qaa", "a.csv"
+            "test.apps.resources.qaa", "a.csv"
         )
         a = y[:, 0, :]
         for i in range(M):
