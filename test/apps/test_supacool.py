@@ -192,7 +192,7 @@ class SpectrumTest(unittest.TestCase):
             title="Spectral convolution",
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"remote sensing reflectance (sr$^{-1}$)",
-            savefig="hsi_spectrum.png" if True else None,
+            savefig="hsi_spectrum.png" if False else None,
         )
 
         u_c = np.sqrt(
@@ -227,7 +227,7 @@ class SpectrumTest(unittest.TestCase):
             ylabel=r"relative radiometric accuracy",
             semilogy=False,
             columns=3,
-            savefig="hsi_rra.png" if True else None,
+            savefig="hsi_rra.png" if False else None,
         )
 
         LinePlot().plot(
@@ -244,7 +244,7 @@ class SpectrumTest(unittest.TestCase):
             ylabel=r"signal-to-noise ratio",
             semilogy=False,
             columns=3,
-            savefig="hsi_snr.png" if True else None,
+            savefig="hsi_snr.png" if False else None,
         )
 
         LinePlot().plot(
@@ -261,7 +261,7 @@ class SpectrumTest(unittest.TestCase):
             ylabel=r"reflectance",
             semilogy=False,
             columns=1,
-            savefig="hsi_spectrum_toa.png" if True else None,
+            savefig="hsi_spectrum_toa.png" if False else None,
         )
 
         LinePlot().plot(
@@ -279,7 +279,7 @@ class SpectrumTest(unittest.TestCase):
             ylabel=r"remote sensing reflectance (sr$^{-1}$)",
             semilogy=True,
             columns=1,
-            savefig="hsi_spectrum_unc.png" if True else None,
+            savefig="hsi_spectrum_unc.png" if False else None,
         )
 
         LinePlot().plot(
@@ -302,7 +302,7 @@ class SpectrumTest(unittest.TestCase):
             ylabel=r"relative reflectance",
             semilogy=True,
             columns=1,
-            savefig="hsi_spectrum_unc_relative.png" if True else None,
+            savefig="hsi_spectrum_unc_relative.png" if False else None,
         )
 
         rng = np.random.default_rng(42)
@@ -316,7 +316,7 @@ class SpectrumTest(unittest.TestCase):
             labels=["HyperBOOST", "CHIME/HSI"],
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"remote sensing reflectance (sr$^{-1}$)",
-            savefig="hsi_spectrum_noisy.png" if True else None,
+            savefig="hsi_spectrum_noisy.png" if False else None,
         )
 
         LinePlot().plot(
@@ -335,7 +335,7 @@ class SpectrumTest(unittest.TestCase):
             ylabel=r"remote sensing reflectance (sr$^{-1}$)",
             semilogy=True,
             columns=1,
-            savefig="hsi_spectrum_noisy_unc.png" if True else None,
+            savefig="hsi_spectrum_noisy_unc.png" if False else None,
         )
 
 
