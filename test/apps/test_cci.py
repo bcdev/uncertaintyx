@@ -25,7 +25,7 @@ def read_matchup_data(package: str, filename: str) -> dict[str, np.ndarray]:
             )
 
         with open(resource) as r:
-            df = pd.read_csv(r, sep=",")
+            df = pd.read_csv(r, sep=";")
             rrs_names = [
                 c
                 for c in df.columns
@@ -111,6 +111,21 @@ class SamplingTest(unittest.TestCase):
         self.assertEqual(3, len(samples))
         self.assertEqual(3, len(set(samples)))  # no duplicates
         self.assertEqual(3, samples[2])
+
+    @unittest.skip
+    def test_sampling(self):
+        cols = read_matchup_data(  # noqa : N806
+            "test.apps.resources.cci", "matchup_SIN_4km_daily.csv"
+        )
+        df = pd.DataFrame(cols)
+        owt_names = [c for c in df.columns if c.startswith("water_class")]
+        owt_table = df[owt_names].to_numpy()
+        selection = owt_sampling(owt_table, sample_count=1400)
+
+        df_1400 = df.iloc[selection].copy()
+        self.assertEqual(1400, len(df_1400))
+        df_1400 = df_1400.sort_values(by=["idx"])
+        df_1400.to_csv("matchup_SIN_4km_daily_1400.csv", index=False, sep=";")
 
 
 if __name__ == "__main__":
