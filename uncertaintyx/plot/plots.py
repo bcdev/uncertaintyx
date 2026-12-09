@@ -159,9 +159,9 @@ class LinePlot(Plotting):
 
     def plot(
         self,
-        x: list[np.ndarray],
-        y: list[np.ndarray],
-        u: list[np.ndarray] | None = None,
+        x: list[np.ndarray] | np.ndarray,
+        y: list[np.ndarray] | np.ndarray,
+        u: list[np.ndarray] | np.ndarray | None = None,
         *,
         title: str | None = None,
         xlabel: str | None = None,
@@ -186,7 +186,6 @@ class LinePlot(Plotting):
         styles = list(
             cycler("linestyle", self._styles) * cycler("color", self._colors)
         )
-
         fig, ax = plt.subplots()
         if u is not None:
             for k, (x_, y_, u_) in enumerate(zip(x, y, u)):
@@ -195,19 +194,19 @@ class LinePlot(Plotting):
                     x_,
                     y_,
                     **style,
-                    label=f"{k + 1}" if labels is None else labels[k],
+                    label=labels[k] if labels else None,
                 )
                 if u_ is not None:
                     ax.fill_between(x_, y_, y_ + u_, **style, alpha=0.3)
                     ax.fill_between(x_, y_, y_ - u_, **style, alpha=0.3)
         else:
             for k, (x_, y_) in enumerate(zip(x, y)):
-                style = styles[k]
+                style = styles[k % len(styles)]
                 ax.plot(
                     x_,
                     y_,
                     **style,
-                    label=f"{k + 1}" if labels is None else labels[k],
+                    label=labels[k] if labels else None,
                 )
         ax.legend(ncol=columns)
 
@@ -229,6 +228,8 @@ class LinePlot(Plotting):
             ax.semilogx()
         if semilogy:
             ax.semilogy()
+        if not labels:
+            ax.get_legend().remove()
         if savefig:
             fig.savefig(savefig, dpi=300)
         plt.close(fig)
