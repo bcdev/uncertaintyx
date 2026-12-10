@@ -43,6 +43,7 @@ def read_matchup_data(
                     for c in df.columns
                     if c.startswith("Rrs") and c.endswith("CenterPixel")
                 ]
+                df = df[(df[rrs_names] > 0.0).all(axis=1)]
                 df = (
                     df.dropna(subset=pix_names)
                     .drop_duplicates(subset=rrs_names)
@@ -121,9 +122,16 @@ def owt_sampling(
 
 
 class SamplingTest(unittest.TestCase):
-    """Selects samples from a matchup data table."""
+    """Tests sample selection from an OC CCI matchup data table."""
+
+    preselected = True
+    """
+    The CCI remote sensing reflectance and IOP samples have already been
+    preselected.
+    """
 
     def test_owt_sampling(self):
+
         table = np.array(
             [
                 [0.90, 0.00, 0.00],
@@ -143,8 +151,10 @@ class SamplingTest(unittest.TestCase):
     def test_sampling(self):
         cols = read_matchup_data(  # noqa : N806
             "test.apps.resources.cci",
-            "matchup_SIN_4km_daily_preselected.csv",
-            preselected=True,
+            "matchup_SIN_4km_daily_preselected.csv"
+            if self.preselected
+            else "matchup_SIN_4km_daily.csv",
+            preselected=self.preselected,
         )
         df = pd.DataFrame(cols)
         owt_names = [c for c in df.columns if c.startswith("water_class")]
@@ -155,6 +165,10 @@ class SamplingTest(unittest.TestCase):
 
         df = df.iloc[samples].copy()
         self.assertEqual(1400, len(df))
+        if not self.preselected:
+            df.to_csv(
+                "matchup_SIN_4km_daily_preselected.csv", sep=";", index=False
+            )
 
         rrs_names = [name for name in df.columns if name.startswith("rrs")]
         rrs = df[rrs_names].to_numpy()
