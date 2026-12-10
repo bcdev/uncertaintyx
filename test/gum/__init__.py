@@ -20,7 +20,7 @@ def to_cor(d: int, U: np.ndarray) -> np.ndarray:  # noqa: N806
         R_ = R_ / d_[np.newaxis, :]  # noqa: N806
         return R_.reshape(U.shape)
 
-    size = np.prod(U.shape[-d:])
+    size = np.prod(U.shape[-d:], dtype=int)
     return np.stack([inner(U_) for U_ in U])
 
 
