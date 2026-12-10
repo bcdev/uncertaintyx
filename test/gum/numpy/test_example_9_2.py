@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 import uncertaintyx.f.numpy as tyx
-from test.gum import to_cor
+from uncertaintyx.tyx import to_cor
 
 C = np.asarray([[1.0, 0.0, 1.0], [0.0, 1.0, 1.0]])
 """The sensitivity matrix of the additive measurement model."""

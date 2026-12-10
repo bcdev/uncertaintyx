@@ -8,7 +8,7 @@ import numpy as np
 from jax import Array
 
 import uncertaintyx.f.jax as tyx
-from test.gum import to_cor
+from uncertaintyx.tyx import to_cor
 
 C = jnp.asarray([[1.0, 0.0, 1.0], [0.0, 1.0, 1.0]])
 """The sensitivity matrix of the additive measurement model."""

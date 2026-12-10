@@ -8,7 +8,7 @@ import torch
 from torch import Tensor
 
 import uncertaintyx.f.torch as tyx
-from test.gum import to_cor
+from uncertaintyx.tyx import to_cor
 
 
 class Impedance(tyx.ToF):

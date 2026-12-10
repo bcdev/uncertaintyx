@@ -8,7 +8,7 @@ import torch
 from torch import Tensor
 
 import uncertaintyx.f.torch as tyx
-from test.gum import to_cor
+from uncertaintyx.tyx import to_cor
 
 C = torch.asarray([[1.0, 0.0, 1.0], [0.0, 1.0, 1.0]])
 """The sensitivity matrix of the additive measurement model."""

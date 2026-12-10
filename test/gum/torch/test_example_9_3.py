@@ -8,8 +8,8 @@ import torch
 from torch import Tensor
 
 import uncertaintyx.f.torch as tyx
-from test.gum import to_cor
-from test.gum import to_cov
+from uncertaintyx.tyx import to_cor
+from uncertaintyx.tyx import to_cov
 
 
 class Transformation(tyx.ToF):
@@ -85,7 +85,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(0.100, Y[2, 0])
         self.assertAlmostEqual(0.000, Y[2, 1])
 
-        U = f.lpu(X, to_cov(R, u))  # noqa: N806
+        U = f.lpu(X, to_cov(1, R, u))  # noqa: N806
         self.assertAlmostEqual(0.01, np.sqrt(U[0, 0, 0]))
         self.assertAlmostEqual(10.0, np.sqrt(U[0, 1, 1]))
         self.assertAlmostEqual(0.01, np.sqrt(U[1, 0, 0]))
