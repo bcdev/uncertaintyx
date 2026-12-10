@@ -49,6 +49,20 @@ class F(ABC):
         :returns: :math:`(G_x f)(X) \in \mathbb{R}^{M \times n \times m}`.
         """
 
+    def eps(self, x: np.ndarray) -> np.ndarray:
+        r"""
+        Evaluates the elasticity :math:`(E_x f)(X)`.
+
+        :param x: :math:`X \in \mathbb{R}^{M \times m}`.
+        :returns: :math:`(E_x f)(X) \in \mathbb{R}^{M \times n \times m}`.
+        """
+        d = x.ndim - 1
+        y = self.eval(x)
+        g = self.jac(x)
+        x_ = np.expand_dims(x, axis=tuple(range(1, g.ndim - d)))
+        y_ = np.expand_dims(y, axis=tuple(range(-d, 0)))
+        return (g * x_) / y_
+
     def lpu(
         self, x: np.ndarray, u: np.ndarray, diag: bool = False
     ) -> np.ndarray:
@@ -131,6 +145,18 @@ class G(ABC):
         :returns: :math:`(G_p f)(p) \in \mathbb{R}^{m \times k}`.
         """
 
+    def eps(self, p: np.ndarray) -> np.ndarray:
+        r"""
+        Evaluates the elasticity :math:`(E_p f)(p)` on the N-variate grid.
+
+        :param p: :math:`p \in \mathbb{R}^{k}`.
+        :returns: :math:`(E_p f)(p) \in \mathbb{R}^{M \times k}`.
+        """
+        d = p.ndim
+        y = self.eval(p)
+        g = self.jac(p)
+        return (g * p) / np.expand_dims(y, axis=tuple(range(-d, 0)))
+
     def lpu(
         self, p: np.ndarray, u: np.ndarray, diag: bool = False
     ) -> np.ndarray:
@@ -212,6 +238,36 @@ class M(ABC):
         :param x: :math:`X \in \mathbb{R}^{M \times m}`.
         :returns: :math:`(G_x f)(p, X) \in \mathbb{R}^{M \times n \times m}`.
         """
+
+    def eps_p(self, p: np.ndarray, x: np.ndarray) -> np.ndarray:
+        r"""
+        Evaluates the elasticity :math:`(E_p f)(p, X)` with respect
+        to the model parameters.
+
+        :param p: :math:`p \in \mathbb{R}^{k}`.
+        :param x: :math:`X \in \mathbb{R}^{M \times m}`.
+        :returns: :math:`(E_p f)(p, X) \in \mathbb{R}^{M \times n \times k}`.
+        """
+        d = p.ndim
+        y = self.eval(p, x)
+        g = self.jac_p(p, x)
+        return (g * p) / np.expand_dims(y, axis=tuple(range(-d, 0)))
+
+    def eps_x(self, p: np.ndarray, x: np.ndarray) -> np.ndarray:
+        r"""
+        Evaluates the elasticity :math:`(E_x f)(p, X)` with respect
+        to its input.
+
+        :param p: :math:`p \in \mathbb{R}^{k}`.
+        :param x: :math:`X \in \mathbb{R}^{M \times m}`.
+        :returns: :math:`(E_x f)(p, X) \in \mathbb{R}^{M \times n \times m}`.
+        """
+        d = x.ndim - 1
+        y = self.eval(p, x)
+        g = self.jac_x(p, x)
+        x_ = np.expand_dims(x, axis=tuple(range(1, g.ndim - d)))
+        y_ = np.expand_dims(y, axis=tuple(range(-d, 0)))
+        return (g * x_) / y_
 
     def lpu_p(
         self, p: np.ndarray, u: np.ndarray, x: np.ndarray, diag: bool = False

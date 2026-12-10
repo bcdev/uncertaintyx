@@ -21,7 +21,7 @@ from ..tyx import G
 @jax.jit(static_argnums=(0, 2))
 def jac(f: Callable[[Array], Array], p: Array, rev: bool = True) -> Array:
     """Returns the Jacobian (does not belong to public API)."""
-    return jax.jacrev(f)(p) if rev else jax.jacfwd(f)(p)
+    return make_jac(f, rev)(p)
 
 
 @jax.jit(static_argnums=(0, 3))
@@ -59,6 +59,26 @@ def lpu(d: int, g: Array, u: Array, diag: bool = True) -> Array:
     return make_lpu(d, diag)(g, u)
 
 
+def make_jac(
+    f: Callable[[Array], Array | tuple[Array, Array]],
+    rev: bool = True,
+    has_aux: bool = False,
+) -> Callable[[Array], Array | tuple[Array, Array]]:
+    """
+    Returns the Jacobian function.
+
+    :param f: The function.
+    :param rev: Use reverse mode.
+    :param has_aux: The function has auxiliary data.
+    :returns: The Jacobian function.
+    """
+    return (
+        jax.jacrev(f, has_aux=has_aux)
+        if rev
+        else jax.jacfwd(f, has_aux=has_aux)
+    )
+
+
 def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
     """
     Returns the law of propagation of uncertainty.
@@ -79,6 +99,34 @@ def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
         )
 
     return lpu
+
+
+@jax.jit(static_argnums=(0, 2))
+def eps(f: Callable[[Array], Array], p: Array, rev: bool = True) -> Array:
+    """Returns the elasticity (does not belong to public API)."""
+    return make_eps(f, rev)(p)
+
+
+def make_eps(
+    f: Callable[[Array], Array], rev: bool = True
+) -> Callable[[Array], Array]:
+    """
+    Returns the elasticity function.
+
+    :param f: The function.
+    :param rev: Use reverse mode.
+    :returns: The elasticity function.
+    """
+
+    jac = make_jac(lambda _p: (_y := f(_p), _y), rev=rev, has_aux=True)
+
+    def eps(p: Array) -> Array:
+        """The single-sample elasticity function."""
+        d = p.ndim
+        g, y = jac(p)
+        return (g * p) / jnp.expand_dims(y, axis=tuple(range(-d, 0)))
+
+    return eps
 
 
 def jac_no_jit(  # pragma: no cover
@@ -130,6 +178,11 @@ class ToG(G, ABC):
             else jac_no_jit(self._f, p_, self._rev)
         )
         return np.asarray(g_)
+
+    def eps(self, p: np.ndarray) -> np.ndarray:
+        p_ = jnp.asarray(p)
+        e_ = eps(self._f, p_, self._rev)
+        return np.asarray(e_)
 
     def lpu(
         self, p: np.ndarray, u: np.ndarray, diag: bool = False

@@ -22,11 +22,6 @@ from uncertaintyx.plot.plots import TrendPlot
 from uncertaintyx.tyx import Fitted
 
 
-def elasticity(x: np.ndarray, y: np.ndarray, g: np.ndarray) -> np.ndarray:
-    """Returns the elasticity."""
-    return g * (x / y)
-
-
 def matrix(result: Fitted, domain: tuple[Any, Any], n: int) -> np.ndarray:
     """
     Returns the variance-covariance matrix of the fitted curve.
@@ -240,12 +235,11 @@ class WaterClassLinePlotTest(unittest.TestCase):
         f = OCI()
         x = np.stack([W[:, 1:], R[:, 1:], U], axis=1)
         p = f.prior(preset="OC4_MERIS")
-        y = f.eval(p, x)
-        g = f.jac_x(p, x)
+        e = f.eps_x(p, x)
 
         fig = WaterClassLinePlot().plot(
             w[1:],
-            elasticity(x[:, 1, :], y[:, np.newaxis], g[:, 1, :]),
+            e[:, 1, :],
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"elasticity "
             r"$\epsilon(C_{\mathrm{chl}}, R_{\mathrm{rs}}(\lambda))$",
@@ -264,12 +258,11 @@ class WaterClassLinePlotTest(unittest.TestCase):
         f = MaranonOCI()
         x = np.stack([W[:, 1:], R[:, 1:], U], axis=1)
         p = f.prior(preset="OC4_MERIS")
-        y = f.eval(p, x)
-        g = f.jac_x(p, x)
+        e = f.eps_x(p, x)
 
         fig = WaterClassLinePlot().plot(
             w[1:],
-            elasticity(x[:, 1, :], y[:, np.newaxis], g[:, 1, :]),
+            e[:, 1, :],
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"elasticity "
             r"$\epsilon(C_{\mathrm{phy}}, R_{\mathrm{rs}}(\lambda))$",

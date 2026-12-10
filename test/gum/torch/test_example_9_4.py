@@ -82,6 +82,17 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(-V / I**2, G[0, 2, 1])
         self.assertAlmostEqual(0.0, G[0, 2, 2])
 
+        E = f.eps(X)  # noqa: N806
+        self.assertAlmostEqual(X[0, 0] * G[0, 0, 0] / Y[0, 0], E[0, 0, 0])
+        self.assertAlmostEqual(X[0, 1] * G[0, 0, 1] / Y[0, 0], E[0, 0, 1])
+        self.assertAlmostEqual(X[0, 2] * G[0, 0, 2] / Y[0, 0], E[0, 0, 2])
+        self.assertAlmostEqual(X[0, 0] * G[0, 1, 0] / Y[0, 1], E[0, 1, 0])
+        self.assertAlmostEqual(X[0, 1] * G[0, 1, 1] / Y[0, 1], E[0, 1, 1])
+        self.assertAlmostEqual(X[0, 2] * G[0, 1, 2] / Y[0, 1], E[0, 1, 2])
+        self.assertAlmostEqual(X[0, 0] * G[0, 2, 0] / Y[0, 2], E[0, 2, 0])
+        self.assertAlmostEqual(X[0, 1] * G[0, 2, 1] / Y[0, 2], E[0, 2, 1])
+        self.assertAlmostEqual(X[0, 2] * G[0, 2, 2] / Y[0, 2], E[0, 2, 2])
+
         U = f.lpu(X, U)  # noqa: N806
         self.assertAlmostEqual(0.058, np.sqrt(U[0, 0, 0]), places=3)
         self.assertAlmostEqual(0.241, np.sqrt(U[0, 1, 1]), places=3)

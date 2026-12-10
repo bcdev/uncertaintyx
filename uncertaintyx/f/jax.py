@@ -69,16 +69,23 @@ def lpu(d: int, g: Array, u: Array, diag: bool = False) -> Array:
 
 
 def make_jac(
-    f: Callable[[Array], Array], rev: bool = True
-) -> Callable[[Array], Array]:
+    f: Callable[[Array], Array | tuple[Array, Array]],
+    rev: bool = True,
+    has_aux: bool = False,
+) -> Callable[[Array], Array | tuple[Array, Array]]:
     """
-    Returns the single-sample Jacobian.
+    Returns the single-sample Jacobian function.
 
     :param f: The single-sample function.
     :param rev: Use reverse mode.
-    :returns: The single-sample Jacobian.
+    :param has_aux: The function has auxiliary data.
+    :returns: The single-sample Jacobian function.
     """
-    return jax.jacrev(f) if rev else jax.jacfwd(f)
+    return (
+        jax.jacrev(f, has_aux=has_aux)
+        if rev
+        else jax.jacfwd(f, has_aux=has_aux)
+    )
 
 
 def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
@@ -101,6 +108,44 @@ def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
         )
 
     return lpu
+
+
+@jax.jit(static_argnums=(0, 2))
+def eps(f: Callable[[Array], Array], x: Array, rev: bool = True) -> Array:
+    r"""
+    Evaluates the elasticity
+    :math:`(E_x f)(X) = (f(X))^{-1} (G_x f)(X) X`.
+
+    Under the same notation as :func:`jac`:
+
+    :param f: The function :math:`f`.
+    :param x: :math:`X \in \mathbb{R}^{M \times m}`.
+    :param rev: Use reverse mode.
+    :returns: :math:`(E_x f)(X) \in \mathbb{R}^{M \times n \times m}`.
+    """
+    return jax.vmap(make_eps(f, rev))(x)
+
+
+def make_eps(
+    f: Callable[[Array], Array], rev: bool = True
+) -> Callable[[Array], Array]:
+    """
+    Returns the single-sample elasticity function.
+
+    :param f: The single-sample function.
+    :param rev: Use reverse mode.
+    :returns: The single-sample elasticity function.
+    """
+
+    jac = make_jac(lambda _x: (_y := f(_x), _y), rev=rev, has_aux=True)
+
+    def eps(x: Array) -> Array:
+        """The single-sample elasticity function."""
+        d = x.ndim
+        g, y = jac(x)
+        return (g * x) / jnp.expand_dims(y, axis=tuple(range(-d, 0)))
+
+    return eps
 
 
 @jax.jit(static_argnums=(0,))
@@ -170,6 +215,11 @@ class ToF(F):
             else jac_no_jit(self._f, x_, self._rev)
         )
         return np.asarray(g_)
+
+    def eps(self, x: np.ndarray) -> np.ndarray:
+        x_ = jnp.asarray(x)
+        e_ = eps(self._f, x_, self._rev)
+        return np.asarray(e_)
 
     def lpu(
         self, x: np.ndarray, u: np.ndarray, diag: bool = False

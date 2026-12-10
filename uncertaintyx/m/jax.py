@@ -64,9 +64,18 @@ def jac_x(
     return jax.vmap(make_jac_x(f, rev), in_axes=(None, 0))(p, x)
 
 
-def jac(f: Callable[[Array, Array], Array], arg: int, rev: bool = True):
-    """Returns the Jacobian (does not belong to public API)."""
-    return jax.jacrev(f, argnums=arg) if rev else jax.jacfwd(f, argnums=arg)
+def jac(
+    f: Callable[[Array, Array], Array | tuple[Array, Array]],
+    arg: int,
+    rev: bool = True,
+    has_aux: bool = False,
+):
+    """Returns the Jacobian function (does not belong to public API)."""
+    return (
+        jax.jacrev(f, argnums=arg, has_aux=has_aux)
+        if rev
+        else jax.jacfwd(f, argnums=arg, has_aux=has_aux)
+    )
 
 
 @jax.jit(static_argnums=(0, 3))
@@ -133,29 +142,36 @@ def lpu_x(d: int, g: Array, u: Array, diag: bool = False) -> Array:
 
 
 def make_jac_p(
-    f: Callable[[Array, Array], Array], rev: bool = True
-) -> Callable[[Array, Array], Array]:
+    f: Callable[[Array, Array], Array | tuple[Array, Array]],
+    rev: bool = True,
+    has_aux: bool = False,
+) -> Callable[[Array, Array], Array | tuple[Array, Array]]:
     """
-    Returns the single-sample Jacobian with respect to model parameters.
+    Returns the single-sample Jacobian function with respect to model
+    parameters.
 
     :param f: The single-sample function.
     :param rev: Use reverse mode.
-    :returns: The single-sample Jacobian.
+    :param has_aux: The function has auxiliary data.
+    :returns: The single-sample Jacobian function.
     """
-    return jac(f, 0, rev)
+    return jac(f, 0, rev, has_aux=has_aux)
 
 
 def make_jac_x(
-    f: Callable[[Array, Array], Array], rev: bool = True
-) -> Callable[[Array, Array], Array]:
+    f: Callable[[Array, Array], Array | tuple[Array, Array]],
+    rev: bool = True,
+    has_aux: bool = False,
+) -> Callable[[Array, Array], Array | tuple[Array, Array]]:
     """
-    Returns the single-sample Jacobian with respect to inputs.
+    Returns the single-sample Jacobian function with respect to inputs.
 
     :param f: The single-sample function.
     :param rev: Use reverse mode.
-    :returns: The single-sample Jacobian.
+    :param has_aux: The function has auxiliary data.
+    :returns: The single-sample Jacobian function.
     """
-    return jac(f, 1, rev)
+    return jac(f, 1, rev, has_aux=has_aux)
 
 
 def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
@@ -178,6 +194,93 @@ def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
         )
 
     return lpu
+
+
+@jax.jit(static_argnums=(0, 3))
+def eps_p(
+    f: Callable[[Array, Array], Array], p: Array, x: Array, rev: bool = True
+) -> Array:
+    r"""
+    Evaluates the elasticity
+    :math:`(E_p f)(p, X) = (f(p, X))^{-1} (G_p f)(p, X) p`.
+
+    Under the same notation as :func:`jac_x`:
+
+    :param f: The function :math:`f`.
+    :param p: :math:`p \in \mathbb{R}^{k}`.
+    :param x: :math:`X \in \mathbb{R}^{M \times m}`.
+    :param rev: Use reverse mode.
+    :returns: :math:`(E_p f)(p, X) \in \mathbb{R}^{M \times n \times k}`.
+    """
+    return jax.vmap(make_eps_x(f, rev), in_axes=(None, 0))(p, x)
+
+
+@jax.jit(static_argnums=(0, 3))
+def eps_x(
+    f: Callable[[Array, Array], Array], p: Array, x: Array, rev: bool = True
+) -> Array:
+    r"""
+    Evaluates the elasticity
+    :math:`(E_x f)(p, X) = (f(p, X))^{-1} (G_x f)(p, X) X`.
+
+    Under the same notation as :func:`jac_x`:
+
+    :param f: The function :math:`f`.
+    :param p: :math:`p \in \mathbb{R}^{k}`.
+    :param x: :math:`X \in \mathbb{R}^{M \times m}`.
+    :param rev: Use reverse mode.
+    :returns: :math:`(E_x f)(p, X) \in \mathbb{R}^{M \times n \times m}`.
+    """
+    return jax.vmap(make_eps_x(f, rev), in_axes=(None, 0))(p, x)
+
+
+def make_eps_p(
+    f: Callable[[Array, Array], Array], rev: bool = True
+) -> Callable[[Array, Array], Array]:
+    """
+    Returns the single-sample elasticity function with respect to model
+    parameters.
+
+    :param f: The single-sample function.
+    :param rev: Use reverse mode.
+    :returns: The single-sample elasticity function.
+    """
+
+    jac = make_jac_p(
+        lambda _p, _x: (_y := f(_p, _x), _y), rev=rev, has_aux=True
+    )
+
+    def eps(p: Array, x: Array) -> Array:
+        """The single-sample elasticity function."""
+        d = p.ndim
+        g, y = jac(p, x)
+        return (g * p) / jnp.expand_dims(y, axis=tuple(range(-d, 0)))
+
+    return eps
+
+
+def make_eps_x(
+    f: Callable[[Array, Array], Array], rev: bool = True
+) -> Callable[[Array, Array], Array]:
+    """
+    Returns the single-sample elasticity function with respect to inputs.
+
+    :param f: The single-sample function.
+    :param rev: Use reverse mode.
+    :returns: The single-sample elasticity function.
+    """
+
+    jac = make_jac_x(
+        lambda _p, _x: (_y := f(_p, _x), _y), rev=rev, has_aux=True
+    )
+
+    def eps(p: Array, x: Array) -> Array:
+        """The single-sample elasticity function."""
+        d = x.ndim
+        g, y = jac(p, x)
+        return (g * x) / jnp.expand_dims(y, axis=tuple(range(-d, 0)))
+
+    return eps
 
 
 @jax.jit(static_argnums=(0,))
@@ -278,6 +381,18 @@ class ToM(M, ABC):
             else jac_x_no_jit(self._f, p_, x_, self._rev_x)
         )
         return np.asarray(g_)
+
+    def eps_p(self, p: np.ndarray, x: np.ndarray) -> np.ndarray:
+        p_ = jnp.asarray(p)
+        x_ = jnp.asarray(x)
+        e_ = eps_p(self._f, p_, x_, self._rev_p)
+        return np.asarray(e_)
+
+    def eps_x(self, p: np.ndarray, x: np.ndarray) -> np.ndarray:
+        p_ = jnp.asarray(p)
+        x_ = jnp.asarray(x)
+        e_ = eps_x(self._f, p_, x_, self._rev_x)
+        return np.asarray(e_)
 
     def lpu_p(
         self, p: np.ndarray, u: np.ndarray, x: np.ndarray, diag: bool = False
