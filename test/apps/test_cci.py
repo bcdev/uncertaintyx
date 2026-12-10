@@ -3,17 +3,23 @@
 
 import unittest
 from importlib import resources
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
+from uncertaintyx.plot.plots import LinePlot
 
-def read_matchup_data(package: str, filename: str) -> dict[str, np.ndarray]:
+
+def read_matchup_data(
+    package: str, filename: str, preselected: bool = False
+) -> dict[str, np.ndarray]:
     """
     Returns the OC CCI sample data table.
 
     :param package: The package name.
     :param filename: The filename.
+    :param preselected: The preselected option.
     :returns: The data table.
     """
     with resources.path(package, filename) as resource:
@@ -26,31 +32,34 @@ def read_matchup_data(package: str, filename: str) -> dict[str, np.ndarray]:
 
         with open(resource) as r:
             df = pd.read_csv(r, sep=";")
-            rrs_names = [
-                c
-                for c in df.columns
-                if c.startswith("Rrs") and c.endswith("CenterPixel")
-            ]
-            pix_names = [
-                c
-                for c in df.columns
-                if c.endswith("CenterPixel") or c == "chlor_a_mean"
-            ]
-            df = (
-                df.dropna(subset=pix_names)
-                .drop_duplicates(subset=rrs_names)
-                .reset_index(drop=True)
-            )
+            if not preselected:
+                pix_names = [
+                    c
+                    for c in df.columns
+                    if c.endswith("CenterPixel") or c == "chlor_a_mean"
+                ]
+                rrs_names = [
+                    c
+                    for c in df.columns
+                    if c.startswith("Rrs") and c.endswith("CenterPixel")
+                ]
+                df = (
+                    df.dropna(subset=pix_names)
+                    .drop_duplicates(subset=rrs_names)
+                    .reset_index(drop=True)
+                )
             cols = {
                 normalize_name(name): df[name].to_numpy()
-                for name in ["idx", "lat", "lon"] + pix_names
+                for name in (
+                    df if preselected else (["idx", "lat", "lon"] + pix_names)
+                )
             }
     return cols
 
 
 def owt_sampling(
-    table: np.ndarray, sample_count: int, f_min=0.05
-) -> np.ndarray:
+    table: np.ndarray, n_samples: int, f_min=0.05
+) -> tuple[np.ndarray, Any]:
     r"""
     Conducts a Kennard-Stone sampling from a table with OWT class
     membership values :math:`f_k \in [0, 1]` with
@@ -60,44 +69,61 @@ def owt_sampling(
     Hellinger distance in :math:`[0, 1]^{K}.`
 
     :param table: The OWT table.
-    :param sample_count: The number of samples.
+    :param n_samples: The number of samples to select.
     :param f_min: The minimum class membership value considered.
-    :returns: The selected samples (in terms of table row indices).
+    :returns: The selected samples (in terms of table row indices)
+        and their soft Gini index.
     """
 
     def metric(x, y):
         """Returns the unnormalized squared Hellinger distance."""
-        return np.sum((np.sqrt(x) - np.sqrt(y)) ** 2, axis=1)
+        return np.sum(np.square(np.sqrt(x) - np.sqrt(y)), axis=1)
 
-    row_count = table.shape[0]
-    col_count = table.shape[1]
-    if sample_count >= row_count:
-        return np.arange(row_count)
+    def soft_gini(table):
+        """
+        Returns the soft Gini coefficient across summed OWT membership
+        scores.
+        """
+        s_cols = np.sort(np.sum(table, axis=0))
+        n_cols = s_cols.shape[0]
+        i_cols = np.arange(1, n_cols + 1)
+        return np.sum((2 * i_cols - n_cols - 1) * s_cols) / (
+            n_cols * np.sum(s_cols)
+        )
+
+    valid_idx = np.flatnonzero(table.max(axis=1) > f_min)
+    table = table[valid_idx]
+    n_rows = table.shape[0]
+    n_cols = table.shape[1]
+    if n_samples >= n_rows:
+        return valid_idx, soft_gini(table)
 
     samples: list[int] = []
-    for col in range(col_count):
+    for col in range(n_cols):
         best = int(np.argmax(table[:, col]))
         if table[best, col] > f_min and best not in samples:
             samples.append(best)
 
-    if len(samples) >= sample_count:
-        return np.array(samples[:sample_count])
+    if len(samples) >= n_samples:
+        samples = samples[:n_samples]
+        return valid_idx[samples], soft_gini(table[samples])
 
-    metrics = np.full(row_count, np.inf)
+    metrics = np.full(n_rows, np.inf)
     for sample in samples:
         metrics = np.minimum(metrics, metric(table, table[sample]))
-    while len(samples) < sample_count:
-        next_sample = int(np.argmax(metrics))
+    while len(samples) < n_samples:
+        next_sample = np.argmax(metrics)
+        # noinspection PyTypeChecker
         samples.append(next_sample)
         metrics = np.minimum(metrics, metric(table, table[next_sample]))
 
-    return np.array(samples)
+    return valid_idx[samples], soft_gini(table[samples])
 
 
 class SamplingTest(unittest.TestCase):
     """Selects samples from a matchup data table."""
 
-    def test_kennard_stone_hellinger_selection(self):
+    def test_owt_sampling(self):
         table = np.array(
             [
                 [0.90, 0.00, 0.00],
@@ -106,26 +132,78 @@ class SamplingTest(unittest.TestCase):
                 [0.45, 0.45, 0.00],
             ]
         )
-        samples = owt_sampling(table, sample_count=3, f_min=0.05)
+        samples, gini = owt_sampling(table, n_samples=3, f_min=0.05)
 
         self.assertEqual(3, len(samples))
         self.assertEqual(3, len(set(samples)))  # no duplicates
         self.assertEqual(3, samples[2])
+        self.assertAlmostEqual(1.0 / 3.0, gini)
 
     @unittest.skip
     def test_sampling(self):
         cols = read_matchup_data(  # noqa : N806
-            "test.apps.resources.cci", "matchup_SIN_4km_daily.csv"
+            "test.apps.resources.cci",
+            "matchup_SIN_4km_daily_preselected.csv",
+            preselected=True,
         )
         df = pd.DataFrame(cols)
         owt_names = [c for c in df.columns if c.startswith("water_class")]
         owt_table = df[owt_names].to_numpy()
-        selection = owt_sampling(owt_table, sample_count=1400)
 
-        df_1400 = df.iloc[selection].copy()
-        self.assertEqual(1400, len(df_1400))
-        df_1400 = df_1400.sort_values(by=["idx"])
-        df_1400.to_csv("matchup_SIN_4km_daily_1400.csv", index=False, sep=";")
+        samples, gini = owt_sampling(owt_table, n_samples=1400)
+        self.assertAlmostEqual(0.446, gini, places=3)
+
+        df = df.iloc[samples].copy()
+        self.assertEqual(1400, len(df))
+
+        rrs_names = [name for name in df.columns if name.startswith("rrs")]
+        rrs = df[rrs_names].to_numpy()
+        wav = np.broadcast_to(
+            np.asarray([[int(name[4:]) for name in rrs_names]]), rrs.shape
+        )
+        owt = df[owt_names].to_numpy()
+        cls = np.broadcast_to(
+            np.asarray([[int(name[11:]) for name in owt_names]]), owt.shape
+        )
+
+        LinePlot().plot(
+            wav,
+            rrs[:70],
+            xlabel="wavelength (nm)",
+            ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
+            yrange=(0.0, 0.03),
+            title=r"Remote sensing reflectance distribution ($n = 70$)",
+            savefig="rrs_hellinger_70.png",
+        )
+        LinePlot().plot(
+            wav,
+            rrs,
+            xlabel="wavelength (nm)",
+            ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
+            yrange=(0.0, 0.03),
+            title=r"Remote sensing reflectance distribution ($n = 1400$)",
+            savefig="rrs_hellinger_1400.png",
+        )
+        LinePlot().plot(
+            cls,
+            owt[:70],
+            xlabel=r"water class $k$",
+            ylabel=r"$w_k$",
+            yrange=(0.0, 1.0),
+            xticks=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+            title=r"Water class distribution ($n = 70$)",
+            savefig="owt_hellinger_70.png",
+        )
+        LinePlot().plot(
+            cls,
+            owt,
+            xlabel=r"water class $k$",
+            ylabel=r"$w_k$",
+            yrange=(0.0, 1.0),
+            xticks=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+            title=r"Water class distribution ($n = 1400$)",
+            savefig="owt_hellinger_1400.png",
+        )
 
 
 if __name__ == "__main__":
