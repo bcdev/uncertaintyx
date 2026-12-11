@@ -29,8 +29,8 @@ class TensorMixin:
         :param U: The uncertainty tensor :math:`U`.
         :returns: The correlation tensor :math:`R`.
         """
-        size = np.prod(U.shape[-d:], dtype=int)
-        U_ = U.reshape(-1, size, size)  # noqa: N806
+        m = np.prod(U.shape[-d:], dtype=int)
+        U_ = U.reshape(-1, m, m)  # noqa: N806
         u_ = np.sqrt(np.diagonal(U_, axis1=-2, axis2=-1))
         R_ = U_ / u_[:, :, np.newaxis]  # noqa: N806
         R_ = R_ / u_[:, np.newaxis, :]  # noqa: N806
@@ -58,9 +58,9 @@ class TensorMixin:
         :param u: The standard uncertainty :math:`u`.
         :returns: The uncertainty (or covariance) tensor.
         """
-        size = np.prod(u.shape[-d:], dtype=int)
-        R_ = R.reshape(-1, size, size)  # noqa: N806
-        u_ = u.reshape(-1, size)
+        m = np.prod(u.shape[-d:], dtype=int)
+        R_ = R.reshape(-1, m, m)  # noqa: N806
+        u_ = u.reshape(-1, m)
         U_ = R_ * u_[:, np.newaxis, :]  # noqa: N806
         U_ = U_ * u_[:, :, np.newaxis]  # noqa: N806
         return U_.reshape(u.shape[:-d] + u.shape[-d:] + u.shape[-d:])
@@ -86,9 +86,9 @@ class TensorMixin:
         :param x: The value tensor :math:`X`.
         :returns: The relative uncertainty tensor.
         """
-        size = np.prod(x.shape[-d:], dtype=int)
-        U_ = U.reshape(-1, size, size)  # noqa: N806
-        x_ = x.reshape(-1, size)
+        m = np.prod(x.shape[-d:], dtype=int)
+        U_ = U.reshape(-1, m, m)  # noqa: N806
+        x_ = x.reshape(-1, m)
         U_ = U_ / x_[:, np.newaxis, :]  # noqa: N806
         U_ = U_ / x_[:, :, np.newaxis]  # noqa: N806
         return U_.reshape(U.shape)
