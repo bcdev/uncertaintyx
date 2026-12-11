@@ -36,9 +36,12 @@ class TensorMixin:
         R_ = R_ / u_[:, np.newaxis, :]  # noqa: N806
         return R_.reshape(U.shape)
 
-
     @staticmethod
-    def to_cov(d: int, R: np.ndarray, u: np.ndarray) -> np.ndarray:  # noqa: N806
+    def to_cov(
+        d: int,
+        R: np.ndarray,  # noqa: N806
+        u: np.ndarray,
+    ) -> np.ndarray:
         r"""
         Converts a correlation tensor and standard uncertainty
         into an uncertainty (or covariance) tensor.
@@ -62,9 +65,12 @@ class TensorMixin:
         U_ = U_ * u_[:, :, np.newaxis]  # noqa: N806
         return U_.reshape(u.shape[:-d] + u.shape[-d:] + u.shape[-d:])
 
-
     @staticmethod
-    def to_rel(d: int, U: np.ndarray, x: np.ndarray) -> np.ndarray: # noqa: N806
+    def to_rel(
+        d: int,
+        U: np.ndarray,  # noqa: N806
+        x: np.ndarray,
+    ) -> np.ndarray:
         r"""
         Converts an uncertainty tensor into relative form.
 
