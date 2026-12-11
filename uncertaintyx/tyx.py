@@ -9,81 +9,86 @@ from typing import Callable
 import numpy as np
 
 
-def to_cor(d: int, U: np.ndarray) -> np.ndarray:  # noqa: N806
-    r"""
-    Converts an uncertainty tensor into a correlation tensor.
-
-    Let :math:`D \subset \mathbb{N}^d` denote the set of inner
-    tensor multi-indices of length :math:`d` and let
-    :math:`U \in \mathbb{R}^{\cdots \times D \times D}` denote
-    an uncertainty tensor. Then:
-
-    :param d: The number of inner tensor dimensions.
-    :param U: The uncertainty tensor :math:`U`.
-    :returns: The correlation tensor :math:`R`.
+class TensorMixin:
     """
-    size = np.prod(U.shape[-d:], dtype=int)
-    U_ = U.reshape(-1, size, size)  # noqa: N806
-    u_ = np.sqrt(np.diagonal(U_, axis1=-2, axis2=-1))
-    R_ = U_ / u_[:, :, np.newaxis]  # noqa: N806
-    R_ = R_ / u_[:, np.newaxis, :]  # noqa: N806
-    return R_.reshape(U.shape)
-
-
-def to_cov(d: int, R: np.ndarray, u: np.ndarray) -> np.ndarray:  # noqa: N806
-    r"""
-    Converts a correlation tensor and standard uncertainty
-    into an uncertainty (or covariance) tensor.
-
-    Let :math:`D \subset \mathbb{N}^d` denote the set of inner
-    tensor multi-indices of length :math:`d` and let
-    :math:`R \in \mathbb{R}^{\cdots \times D \times D}` and
-    :math:`u \in \mathbb{R}^{\cdots \times D}` denote a
-    correlation tensor and the associated standard uncertainty,
-    respectively. Then:
-
-    :param d: The number of inner tensor dimensions.
-    :param R: The correlation tensor :math:`R`.
-    :param u: The standard uncertainty :math:`u`.
-    :returns: The uncertainty (or covariance) tensor.
+    Mixin providing multi-index tensor operations for uncertainty
+    propagation.
     """
-    size = np.prod(u.shape[-d:], dtype=int)
-    R_ = R.reshape(-1, size, size)  # noqa: N806
-    u_ = u.reshape(-1, size)
-    U_ = R_ * u_[:, np.newaxis, :]  # noqa: N806
-    U_ = U_ * u_[:, :, np.newaxis]  # noqa: N806
-    return U_.reshape(u.shape[:-d] + u.shape[-d:] + u.shape[-d:])
+
+    @staticmethod
+    def to_cor(d: int, U: np.ndarray) -> np.ndarray:  # noqa: N806
+        r"""
+        Converts an uncertainty tensor into a correlation tensor.
+
+        Let :math:`D \subset \mathbb{N}^d` denote the set of inner
+        tensor multi-indices of length :math:`d` and let
+        :math:`U \in \mathbb{R}^{\cdots \times D \times D}` denote
+        an uncertainty tensor. Then:
+
+        :param d: The number of inner tensor dimensions.
+        :param U: The uncertainty tensor :math:`U`.
+        :returns: The correlation tensor :math:`R`.
+        """
+        size = np.prod(U.shape[-d:], dtype=int)
+        U_ = U.reshape(-1, size, size)  # noqa: N806
+        u_ = np.sqrt(np.diagonal(U_, axis1=-2, axis2=-1))
+        R_ = U_ / u_[:, :, np.newaxis]  # noqa: N806
+        R_ = R_ / u_[:, np.newaxis, :]  # noqa: N806
+        return R_.reshape(U.shape)
 
 
-def to_rel(
-    d: int,
-    U: np.ndarray,
-    x: np.ndarray,  # noqa: N806
-) -> np.ndarray:
-    r"""
-    Converts an uncertainty tensor into relative form.
+    @staticmethod
+    def to_cov(d: int, R: np.ndarray, u: np.ndarray) -> np.ndarray:  # noqa: N806
+        r"""
+        Converts a correlation tensor and standard uncertainty
+        into an uncertainty (or covariance) tensor.
 
-    Let :math:`D \subset \mathbb{N}^d` denote the set of inner
-    tensor multi-indices of length :math:`d` and let
-    :math:`X \in \mathbb{R}^{\cdots \times D}` and
-    :math:`U \in \mathbb{R}^{\cdots \times D \times D}`
-    denote a value tensor and its uncertainty tensor.
-    Then:
+        Let :math:`D \subset \mathbb{N}^d` denote the set of inner
+        tensor multi-indices of length :math:`d` and let
+        :math:`R \in \mathbb{R}^{\cdots \times D \times D}` and
+        :math:`u \in \mathbb{R}^{\cdots \times D}` denote a
+        correlation tensor and the associated standard uncertainty,
+        respectively. Then:
 
-    :param d: The number of inner tensor dimensions.
-    :param U: The uncertainty tensor :math:`U`.
-    :param x: The value tensor :math:`X`.
-    :returns: The relative uncertainty tensor.
-    """
-    size = np.prod(x.shape[-d:], dtype=int)
-    U_ = U.reshape(-1, size, size)  # noqa: N806
-    x_ = x.reshape(-1, size)
-    U_ = U_ / x_[:, np.newaxis, :]  # noqa: N806
-    U_ = U_ / x_[:, :, np.newaxis]  # noqa: N806
-    return U_.reshape(U.shape)
+        :param d: The number of inner tensor dimensions.
+        :param R: The correlation tensor :math:`R`.
+        :param u: The standard uncertainty :math:`u`.
+        :returns: The uncertainty (or covariance) tensor.
+        """
+        size = np.prod(u.shape[-d:], dtype=int)
+        R_ = R.reshape(-1, size, size)  # noqa: N806
+        u_ = u.reshape(-1, size)
+        U_ = R_ * u_[:, np.newaxis, :]  # noqa: N806
+        U_ = U_ * u_[:, :, np.newaxis]  # noqa: N806
+        return U_.reshape(u.shape[:-d] + u.shape[-d:] + u.shape[-d:])
 
 
-class F(ABC):
+    @staticmethod
+    def to_rel(d: int, U: np.ndarray, x: np.ndarray) -> np.ndarray: # noqa: N806
+        r"""
+        Converts an uncertainty tensor into relative form.
+
+        Let :math:`D \subset \mathbb{N}^d` denote the set of inner
+        tensor multi-indices of length :math:`d` and let
+        :math:`X \in \mathbb{R}^{\cdots \times D}` and
+        :math:`U \in \mathbb{R}^{\cdots \times D \times D}`
+        denote a value tensor and its uncertainty tensor.
+        Then:
+
+        :param d: The number of inner tensor dimensions.
+        :param U: The uncertainty tensor :math:`U`.
+        :param x: The value tensor :math:`X`.
+        :returns: The relative uncertainty tensor.
+        """
+        size = np.prod(x.shape[-d:], dtype=int)
+        U_ = U.reshape(-1, size, size)  # noqa: N806
+        x_ = x.reshape(-1, size)
+        U_ = U_ / x_[:, np.newaxis, :]  # noqa: N806
+        U_ = U_ / x_[:, :, np.newaxis]  # noqa: N806
+        return U_.reshape(U.shape)
+
+
+class F(TensorMixin, ABC):
     r"""
     Interface for a differentiable function that is mappable
     over a batch dimension.
@@ -176,7 +181,7 @@ class F(ABC):
         """
 
 
-class G(ABC):
+class G(TensorMixin, ABC):
     r"""
     Interface for a differentiable function evaluated on an
     N-variate grid.
@@ -258,7 +263,7 @@ class G(ABC):
         """
 
 
-class M(ABC):
+class M(TensorMixin, ABC):
     r"""
     Interface for a differentiable model function that is mappable
     over a batch dimension.

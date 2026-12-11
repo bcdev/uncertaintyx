@@ -8,7 +8,6 @@ import numpy as np
 from jax import Array
 
 import uncertaintyx.f.jax as tyx
-from uncertaintyx.tyx import to_cor
 
 
 class Impedance(tyx.ToF):
@@ -98,7 +97,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(0.241, np.sqrt(U[0, 1, 1]), places=3)
         self.assertAlmostEqual(0.193, np.sqrt(U[0, 2, 2]), places=3)
 
-        R = to_cor(1, U)  # noqa: N806
+        R = f.to_cor(1, U)  # noqa: N806
         self.assertAlmostEqual(-0.588, R[0, 0, 1], places=3)
         self.assertAlmostEqual(-0.485, R[0, 0, 2], places=3)
         self.assertAlmostEqual(-0.588, R[0, 1, 0], places=3)
@@ -129,7 +128,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(0.540, np.sqrt(U[0, 1, 1]), places=3)
         self.assertAlmostEqual(0.431, np.sqrt(U[0, 2, 2]), places=3)
 
-        R = to_cor(1, U)  # noqa: N806
+        R = f.to_cor(1, U)  # noqa: N806
         self.assertAlmostEqual(-0.588, R[0, 0, 1], places=3)
         self.assertAlmostEqual(-0.485, R[0, 0, 2], places=3)
         self.assertAlmostEqual(-0.588, R[0, 1, 0], places=3)

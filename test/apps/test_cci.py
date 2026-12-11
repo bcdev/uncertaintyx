@@ -147,7 +147,7 @@ class SamplingTest(unittest.TestCase):
         self.assertEqual(3, samples[2])
         self.assertAlmostEqual(1.0 / 3.0, gini)
 
-    @unittest.skip
+    # @unittest.skip
     def test_sampling(self):
         cols = read_matchup_data(  # noqa : N806
             "test.apps.resources.cci",
@@ -167,7 +167,10 @@ class SamplingTest(unittest.TestCase):
         self.assertEqual(1400, len(df))
         if not self.preselected:
             df.to_csv(
-                "matchup_SIN_4km_daily_preselected.csv", sep=";", index=False
+                "matchup_SIN_4km_daily_preselected.csv",
+                sep=";",
+                index=False,
+                float_format="%.6g",
             )
 
         rrs_names = [name for name in df.columns if name.startswith("rrs")]

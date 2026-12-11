@@ -8,7 +8,6 @@ import numpy as np
 from jax import Array
 
 import uncertaintyx.f.jax as tyx
-from uncertaintyx.tyx import to_cor
 
 C = jnp.asarray([[1.0, 0.0, 1.0], [0.0, 1.0, 1.0]])
 """The sensitivity matrix of the additive measurement model."""
@@ -56,7 +55,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(1.0, U[0, 1, 0])
         self.assertAlmostEqual(2.0, U[0, 1, 1])
 
-        R = to_cor(1, U)  # noqa: N806
+        R = f.to_cor(1, U)  # noqa: N806
         self.assertAlmostEqual(0.5, R[0, 0, 1])
         self.assertAlmostEqual(0.5, R[0, 1, 0])
 
@@ -83,7 +82,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(10.0, U[0, 0, 0])
         self.assertAlmostEqual(10.0, U[0, 1, 1])
 
-        R = to_cor(1, U)  # noqa: N806
+        R = f.to_cor(1, U)  # noqa: N806
         self.assertAlmostEqual(0.9, R[0, 0, 1])
         self.assertAlmostEqual(0.9, R[0, 1, 0])
 

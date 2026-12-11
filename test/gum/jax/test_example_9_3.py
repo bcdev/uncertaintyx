@@ -8,8 +8,6 @@ import numpy as np
 from jax import Array
 
 import uncertaintyx.f.jax as tyx
-from uncertaintyx.tyx import to_cor
-from uncertaintyx.tyx import to_cov
 
 
 class Transformation(tyx.ToF):
@@ -59,7 +57,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(0.01, np.sqrt(U[2, 0, 0]))
         self.assertAlmostEqual(0.10, np.sqrt(U[2, 1, 1]))
 
-        R = to_cor(1, U)  # noqa: N806
+        R = f.to_cor(1, U)  # noqa: N806
         self.assertAlmostEqual(0.0, R[0, 0, 1])
         self.assertAlmostEqual(0.0, R[0, 1, 0])
         self.assertAlmostEqual(0.0, R[1, 0, 1])
@@ -85,7 +83,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(0.100, Y[2, 0])
         self.assertAlmostEqual(0.000, Y[2, 1])
 
-        U = f.lpu(X, to_cov(1, R, u))  # noqa: N806
+        U = f.lpu(X, f.to_cov(1, R, u))  # noqa: N806
         self.assertAlmostEqual(0.01, np.sqrt(U[0, 0, 0]))
         self.assertAlmostEqual(10.0, np.sqrt(U[0, 1, 1]))
         self.assertAlmostEqual(0.01, np.sqrt(U[1, 0, 0]))
@@ -93,7 +91,7 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(0.01, np.sqrt(U[2, 0, 0]))
         self.assertAlmostEqual(0.10, np.sqrt(U[2, 1, 1]))
 
-        R = to_cor(1, U)  # noqa: N806
+        R = f.to_cor(1, U)  # noqa: N806
         self.assertAlmostEqual(0.9, R[0, 0, 1])
         self.assertAlmostEqual(0.9, R[0, 1, 0])
         self.assertAlmostEqual(0.9, R[1, 0, 1])
