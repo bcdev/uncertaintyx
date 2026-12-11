@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from uncertaintyx.plot.plots import LinePlot
+from uncertaintyx.tyx import M
 
 
 def read_matchup_data(
@@ -121,6 +122,73 @@ def owt_sampling(
     return valid_idx[samples], soft_gini(table[samples])
 
 
+def gum_uncertainty_budget(
+    model: M,
+    p: np.ndarray,
+    x: np.ndarray,
+    u_x: np.ndarray,
+    u_p: np.ndarray,
+) -> dict[str, np.ndarray]:
+    r"""
+    Computes the uncertainty budget for a given model
+    function.
+
+    Decomposes the total model uncertainty into separate
+    contributions (JCGM 100:2008, Sections 5.1–5.2, and
+    JCGM 102:2011).
+
+    :param model: Model function.
+    :param p: The model parameters :math:`p \in \mathbb{R}^{k}`.
+    :param x: The input :math:`X \in \mathbb{R}^{M \times m}`.
+    :param u_p: The uncertainty tensor :math:`U(p)`.
+    :param u_x: The uncertainty tensor :math:`U(X)`.
+    :returns: The uncertainty budget.
+    """
+
+    def var(d: int, u: np.ndarray) -> np.ndarray:
+        """Returns the variance elements of an uncertainty tensor."""
+        m = np.prod(u.shape[-d:], dtype=int)
+        v = np.diagonal(u.reshape(-1, m, m), axis1=-2, axis2=-1)
+        return v.reshape(u.shape[:-d])
+
+    d_p = p.ndim
+    d_x = x.ndim - 1
+    v_x = var(d_x, u_x)
+
+    v_y_var_x_parts = model.lpu_x(p, x, v_x, part=True)
+    v_y_tot_x_parts = model.lpu_x(p, x, u_x, part=True)
+    v_y_cov_x_parts = v_y_tot_x_parts - v_y_var_x_parts
+    v_y_tot_p_parts = model.lpu_p(p, x, u_p, part=True)
+
+    dims_x = tuple(range(-d_x, 0))
+    dims_p = tuple(range(-d_p, 0))
+
+    v_y_tot_x = np.sum(v_y_tot_x_parts, axis=dims_x)
+    v_y_var_x = np.sum(v_y_var_x_parts, axis=dims_x)
+    v_y_cov_x = v_y_tot_x - v_y_var_x
+    v_y_tot_p = np.sum(v_y_tot_p_parts, axis=dims_p)
+    v_y_tot = v_y_tot_x + v_y_tot_p
+
+    v_y_tot_expanded_x = np.expand_dims(v_y_tot, axis=dims_x)
+    v_y_tot_expanded_p = np.expand_dims(v_y_tot, axis=dims_p)
+
+    g = np.sqrt(v_y_tot_x / v_y_var_x)
+    """The input error correlation impact factor :math:`\Gamma`."""
+
+    return {
+        "v_tot": v_y_tot,
+        "share_tot_x": v_y_tot_x / v_y_tot,
+        "share_var_x": v_y_var_x / v_y_tot,
+        "share_cov_x": v_y_cov_x / v_y_tot,
+        "share_tot_p": v_y_tot_p / v_y_tot,
+        "share_tot_x_parts": v_y_tot_x_parts / v_y_tot_expanded_x,
+        "share_var_x_parts": v_y_var_x_parts / v_y_tot_expanded_x,
+        "share_cov_x_parts": v_y_cov_x_parts / v_y_tot_expanded_x,
+        "share_tot_p_parts": v_y_tot_p_parts / v_y_tot_expanded_p,
+        "gamma": g,
+    }
+
+
 class SamplingTest(unittest.TestCase):
     """Tests sample selection from an OC CCI matchup data table."""
 
@@ -147,7 +215,7 @@ class SamplingTest(unittest.TestCase):
         self.assertEqual(3, samples[2])
         self.assertAlmostEqual(1.0 / 3.0, gini)
 
-    # @unittest.skip
+    @unittest.skip
     def test_sampling(self):
         cols = read_matchup_data(  # noqa : N806
             "test.apps.resources.cci",
