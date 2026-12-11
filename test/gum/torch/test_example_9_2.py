@@ -49,6 +49,14 @@ class ExampleTest(unittest.TestCase):
         self.assertAlmostEqual(C[1, 1], G[0, 1, 1])
         self.assertAlmostEqual(C[1, 2], G[0, 1, 2])
 
+        P = f.lpu(X, U, part=True)  # noqa: N806
+        self.assertAlmostEqual(C[0, 0] ** 2, P[0, 0, 0])
+        self.assertAlmostEqual(C[0, 1] ** 2, P[0, 0, 1])
+        self.assertAlmostEqual(C[0, 2] ** 2, P[0, 0, 2])
+        self.assertAlmostEqual(C[1, 0] ** 2, P[0, 1, 0])
+        self.assertAlmostEqual(C[1, 1] ** 2, P[0, 1, 1])
+        self.assertAlmostEqual(C[1, 2] ** 2, P[0, 1, 2])
+
         U = f.lpu(X, U)  # noqa: N806
         self.assertAlmostEqual(2.0, U[0, 0, 0])
         self.assertAlmostEqual(2.0, U[0, 1, 1])
@@ -75,6 +83,14 @@ class ExampleTest(unittest.TestCase):
         Y = f.eval(X)  # noqa: N806
         self.assertAlmostEqual(0.0, Y[0, 0])
         self.assertAlmostEqual(0.0, Y[0, 1])
+
+        P = f.lpu(X, U, part=True)  # noqa: N806
+        self.assertAlmostEqual(C[0, 0] ** 2 * U[0, 0], P[0, 0, 0])
+        self.assertAlmostEqual(C[0, 1] ** 2 * U[0, 1], P[0, 0, 1])
+        self.assertAlmostEqual(C[0, 2] ** 2 * U[0, 2], P[0, 0, 2])
+        self.assertAlmostEqual(C[1, 0] ** 2 * U[0, 0], P[0, 1, 0])
+        self.assertAlmostEqual(C[1, 1] ** 2 * U[0, 1], P[0, 1, 1])
+        self.assertAlmostEqual(C[1, 2] ** 2 * U[0, 2], P[0, 1, 2])
 
         U = f.lpu(X, U)  # noqa: N806
         self.assertAlmostEqual(10.0, U[0, 0, 0])

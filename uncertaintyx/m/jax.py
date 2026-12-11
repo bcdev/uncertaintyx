@@ -78,8 +78,10 @@ def jac(
     )
 
 
-@jax.jit(static_argnums=(0, 3))
-def lpu_p(d: int, g: Array, u: Array, diag: bool = False) -> Array:
+@jax.jit(static_argnums=(0, 3, 4))
+def lpu_p(
+    d: int, g: Array, u: Array, diag: bool = False, part: bool = False
+) -> Array:
     r"""
     Implementation of the law of propagation of uncertainty in
     general tensor form.
@@ -108,13 +110,16 @@ def lpu_p(d: int, g: Array, u: Array, diag: bool = False) -> Array:
     :param g: Jacobian :math:`G \in \mathbb{R}^{M \times \cdots \times D}`.
     :param u: Tensor :math:`U \in \mathbb{R}^{\cdots \times D}`.
     :param diag: To return only variance elements of :math:`V`.
+    :param part: To return separate variance budget parts.
     :returns: Tensor :math:`V \in \mathbb{R}^{M \times \cdots}`.
     """
-    return jax.vmap(make_lpu(d, diag), in_axes=(0, None))(g, u)
+    return jax.vmap(make_lpu(d, diag, part), in_axes=(0, None))(g, u)
 
 
-@jax.jit(static_argnums=(0, 3))
-def lpu_x(d: int, g: Array, u: Array, diag: bool = False) -> Array:
+@jax.jit(static_argnums=(0, 3, 4))
+def lpu_x(
+    d: int, g: Array, u: Array, diag: bool = False, part: bool = False
+) -> Array:
     r"""
     Implementation of the law of propagation of uncertainty in
     general tensor form (for input uncertainty tensors).
@@ -136,9 +141,10 @@ def lpu_x(d: int, g: Array, u: Array, diag: bool = False) -> Array:
     :param g: Jacobian :math:`G \in \mathbb{R}^{M \times \cdots \times D}`.
     :param u: Tensor :math:`U \in \mathbb{R}^{M \times \cdots \times D}`.
     :param diag: To return only variance elements of :math:`V`.
+    :param part: To return separate variance budget parts.
     :returns: Tensor :math:`V \in \mathbb{R}^{M \times \cdots}`.
     """
-    return jax.vmap(make_lpu(d, diag), in_axes=(0, 0))(g, u)
+    return jax.vmap(make_lpu(d, diag, part), in_axes=(0, 0))(g, u)
 
 
 def make_jac_p(
@@ -174,12 +180,15 @@ def make_jac_x(
     return jac(f, 1, rev, has_aux=has_aux)
 
 
-def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
+def make_lpu(
+    d: int, diag: bool = False, part: bool = False
+) -> Callable[[Array, Array], Array]:
     """
     Returns the law of propagation of uncertainty.
 
     :param d: The number of inner tensor dimensions.
-    :param diag: To return only the diagonal elements .
+    :param diag: To return only the diagonal elements.
+    :param part: To return separate variance budget parts.
     :returns: The law of propagation of uncertainty.
     """
 
@@ -188,9 +197,11 @@ def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
         dims = tuple(range(-d, 0))
         gu = jnp.tensordot(g, u, (dims, dims)) if u.ndim != d else g * u
         return (
-            jnp.tensordot(gu, g, (dims, dims))
-            if not diag
+            gu * g
+            if part
             else jnp.sum(gu * g, dims)
+            if diag
+            else jnp.tensordot(gu, g, (dims, dims))
         )
 
     return lpu
@@ -395,21 +406,35 @@ class ToM(M, ABC):
         return np.asarray(e_)
 
     def lpu_p(
-        self, p: np.ndarray, u: np.ndarray, x: np.ndarray, diag: bool = False
+        self,
+        p: np.ndarray,
+        u: np.ndarray,
+        x: np.ndarray,
+        diag: bool = False,
+        part: bool = False,
     ) -> np.ndarray:
         p_ = jnp.asarray(p)
         u_ = jnp.asarray(u)
         x_ = jnp.asarray(x)
-        v_ = lpu_p(p_.ndim, jac_p(self._f, p_, x_, self._rev_p), u_, diag)
+        v_ = lpu_p(
+            p_.ndim, jac_p(self._f, p_, x_, self._rev_p), u_, diag, part
+        )
         return np.asarray(v_)
 
     def lpu_x(
-        self, p: np.ndarray, x: np.ndarray, u: np.ndarray, diag: bool = False
+        self,
+        p: np.ndarray,
+        x: np.ndarray,
+        u: np.ndarray,
+        diag: bool = False,
+        part: bool = False,
     ) -> np.ndarray:
         p_ = jnp.asarray(p)
         x_ = jnp.asarray(x)
         u_ = jnp.asarray(u)
-        v_ = lpu_x(x_.ndim - 1, jac_x(self._f, p_, x_, self._rev_x), u_, diag)
+        v_ = lpu_x(
+            x_.ndim - 1, jac_x(self._f, p_, x_, self._rev_x), u_, diag, part
+        )
         return np.asarray(v_)
 
     @property

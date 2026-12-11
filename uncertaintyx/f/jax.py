@@ -40,8 +40,10 @@ def jac(f: Callable[[Array], Array], x: Array, rev: bool = True) -> Array:
     return jax.vmap(make_jac(f, rev))(x)
 
 
-@jax.jit(static_argnums=(0, 3))
-def lpu(d: int, g: Array, u: Array, diag: bool = False) -> Array:
+@jax.jit(static_argnums=(0, 3, 4))
+def lpu(
+    d: int, g: Array, u: Array, diag: bool = False, part: bool = False
+) -> Array:
     r"""
     Implementation of the law of propagation of uncertainty in
     general tensor form.
@@ -63,9 +65,10 @@ def lpu(d: int, g: Array, u: Array, diag: bool = False) -> Array:
     :param g: Jacobian :math:`G \in \mathbb{R}^{M \times \cdots \times D}`.
     :param u: Tensor :math:`U \in \mathbb{R}^{M \times \cdots \times D}`.
     :param diag: To return only variance elements of :math:`V`.
+    :param part: To return separate variance budget parts.
     :returns: Tensor :math:`V \in \mathbb{R}^{M \times \cdots}`.
     """
-    return jax.vmap(make_lpu(d, diag), in_axes=(0, 0))(g, u)
+    return jax.vmap(make_lpu(d, diag, part), in_axes=(0, 0))(g, u)
 
 
 def make_jac(
@@ -88,12 +91,15 @@ def make_jac(
     )
 
 
-def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
+def make_lpu(
+    d: int, diag: bool = False, part: bool = False
+) -> Callable[[Array, Array], Array]:
     """
     Returns the law of propagation of uncertainty.
 
     :param d: The number of inner tensor dimensions.
-    :param diag: To return only variance elements .
+    :param diag: To return only variance elements.
+    :param part: To return separate variance budget parts.
     :returns: The law of propagation of uncertainty.
     """
 
@@ -102,9 +108,11 @@ def make_lpu(d: int, diag: bool = False) -> Callable[[Array, Array], Array]:
         dims = tuple(range(-d, 0))
         gu = jnp.tensordot(g, u, (dims, dims)) if u.ndim != d else g * u
         return (
-            jnp.tensordot(gu, g, (dims, dims))
-            if not diag
+            gu * g
+            if part
             else jnp.sum(gu * g, dims)
+            if diag
+            else jnp.tensordot(gu, g, (dims, dims))
         )
 
     return lpu
@@ -222,11 +230,15 @@ class ToF(F):
         return np.asarray(e_)
 
     def lpu(
-        self, x: np.ndarray, u: np.ndarray, diag: bool = False
+        self,
+        x: np.ndarray,
+        u: np.ndarray,
+        diag: bool = False,
+        part: bool = False,
     ) -> np.ndarray:
         x_ = jnp.asarray(x)
         u_ = jnp.asarray(u)
-        v_ = lpu(x_.ndim - 1, jac(self._f, x_, self._rev), u_, diag)
+        v_ = lpu(x_.ndim - 1, jac(self._f, x_, self._rev), u_, diag, part)
         return np.asarray(v_)
 
     @property

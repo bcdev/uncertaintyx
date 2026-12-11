@@ -41,7 +41,9 @@ def jac(f: Callable[[Tensor], Tensor], x: Tensor, rev: bool = True) -> Tensor:
 
 
 @torch.compile
-def lpu(d: int, g: Tensor, u: Tensor, diag: bool = False) -> Tensor:
+def lpu(
+    d: int, g: Tensor, u: Tensor, diag: bool = False, part: bool = False
+) -> Tensor:
     r"""
     Implementation of the law of propagation of uncertainty in
     general tensor form.
@@ -63,19 +65,21 @@ def lpu(d: int, g: Tensor, u: Tensor, diag: bool = False) -> Tensor:
     :param g: Jacobian :math:`G \in \mathbb{R}^{M \times \cdots \times D}`.
     :param u: Tensor :math:`U \in \mathbb{R}^{M \times \cdots \times D}`.
     :param diag: To return only variance elements of :math:`V`.
+    :param part: To return separate variance budget parts.
     :returns: Tensor :math:`V \in \mathbb{R}^{M \times \cdots}`.
     """
-    return torch.vmap(make_lpu(d, diag), in_dims=(0, 0))(g, u)
+    return torch.vmap(make_lpu(d, diag, part), in_dims=(0, 0))(g, u)
 
 
 def make_lpu(  # pragma: no cover
-    d: int, diag: bool = False
+    d: int, diag: bool = False, part: bool = False
 ) -> Callable[[Tensor, Tensor], Tensor]:
     """
     Returns the law of propagation of uncertainty.
 
     :param d: The number of inner tensor dimensions.
-    :param diag: To return only variance elements .
+    :param diag: To return only variance elements.
+    :param part: To return separate variance budget parts.
     :returns: The law of propagation of uncertainty.
     """
 
@@ -84,9 +88,11 @@ def make_lpu(  # pragma: no cover
         dims = list(range(-d, 0))
         gu = torch.tensordot(g, u, (dims, dims)) if u.ndim != d else g * u
         return (
-            torch.tensordot(gu, g, (dims, dims))
-            if not diag
+            g * u
+            if part
             else torch.sum(gu * g, dim=dims)
+            if diag
+            else torch.tensordot(gu, g, (dims, dims))
         )
 
     return lpu
@@ -166,11 +172,15 @@ class ToF(F):
         return g_.detach().numpy()
 
     def lpu(
-        self, x: np.ndarray, u: np.ndarray, diag: bool = False
+        self,
+        x: np.ndarray,
+        u: np.ndarray,
+        diag: bool = False,
+        part: bool = False,
     ) -> np.ndarray:
         x_ = torch.from_numpy(x).requires_grad_(True)
         u_ = torch.from_numpy(u)
-        v_ = lpu(x_.ndim - 1, jac(self._f, x_, self._rev), u_, diag)
+        v_ = lpu(x_.ndim - 1, jac(self._f, x_, self._rev), u_, diag, part)
         return v_.detach().numpy()
 
     @property

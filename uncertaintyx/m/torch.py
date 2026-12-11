@@ -81,7 +81,9 @@ def jac(  # pragma: no cover
 
 
 @torch.compile
-def lpu_p(d: int, g: Tensor, u: Tensor, diag: bool = False) -> Tensor:
+def lpu_p(
+    d: int, g: Tensor, u: Tensor, diag: bool = False, part: bool = False
+) -> Tensor:
     r"""
     Implementation of the law of propagation of uncertainty in
     general tensor form.
@@ -110,13 +112,16 @@ def lpu_p(d: int, g: Tensor, u: Tensor, diag: bool = False) -> Tensor:
     :param g: Jacobian :math:`G \in \mathbb{R}^{M \times \cdots \times D}`.
     :param u: Tensor :math:`U \in \mathbb{R}^{\cdots \times D}`.
     :param diag: To return only variance elements of :math:`V`.
+    :param part: To return separate variance budget parts.
     :returns: Tensor :math:`V \in \mathbb{R}^{M \times \cdots}`.
     """
-    return torch.vmap(make_lpu(d, diag), in_dims=(0, None))(g, u)
+    return torch.vmap(make_lpu(d, diag, part), in_dims=(0, None))(g, u)
 
 
 @torch.compile
-def lpu_x(d: int, g: Tensor, u: Tensor, diag: bool = False) -> Tensor:
+def lpu_x(
+    d: int, g: Tensor, u: Tensor, diag: bool = False, part: bool = False
+) -> Tensor:
     r"""
     Implementation of the law of propagation of uncertainty in
     general tensor form (for input uncertainty tensors).
@@ -138,19 +143,21 @@ def lpu_x(d: int, g: Tensor, u: Tensor, diag: bool = False) -> Tensor:
     :param g: Jacobian :math:`G \in \mathbb{R}^{M \times \cdots \times D}`.
     :param u: Tensor :math:`U \in \mathbb{R}^{M \times \cdots \times D}`.
     :param diag: To return only variance elements of :math:`V`.
+    :param part: To return separate variance budget parts.
     :returns: Tensor :math:`V \in \mathbb{R}^{M \times \cdots}`.
     """
-    return torch.vmap(make_lpu(d, diag), in_dims=(0, 0))(g, u)
+    return torch.vmap(make_lpu(d, diag, part), in_dims=(0, 0))(g, u)
 
 
 def make_lpu(  # pragma: no cover
-    d: int, diag: bool = False
+    d: int, diag: bool = False, part: bool = False
 ) -> Callable[[Tensor, Tensor], Tensor]:
     """
     Returns the law of propagation of uncertainty.
 
     :param d: The number of inner tensor dimensions.
     :param diag: To return only the diagonal elements .
+    :param part: To return separate variance budget parts.
     :returns: The law of propagation of uncertainty.
     """
 
@@ -159,9 +166,11 @@ def make_lpu(  # pragma: no cover
         dims = list(range(-d, 0))
         gu = torch.tensordot(g, u, (dims, dims)) if u.ndim != d else g * u
         return (
-            torch.tensordot(gu, g, (dims, dims))
-            if not diag
+            gu * g
+            if part
             else torch.sum(gu * g, dim=dims)
+            if diag
+            else torch.tensordot(gu, g, (dims, dims))
         )
 
     return lpu
@@ -269,21 +278,35 @@ class ToM(M, ABC):
         return g_.detach().numpy()
 
     def lpu_p(
-        self, p: np.ndarray, u: np.ndarray, x: np.ndarray, diag: bool = False
+        self,
+        p: np.ndarray,
+        u: np.ndarray,
+        x: np.ndarray,
+        diag: bool = False,
+        part: bool = False,
     ) -> np.ndarray:
         p_ = torch.from_numpy(p).requires_grad_(True)
         u_ = torch.from_numpy(u)
         x_ = torch.from_numpy(x)
-        v_ = lpu_p(p_.ndim, jac_p(self._f, p_, x_, self._rev_p), u_, diag)
+        v_ = lpu_p(
+            p_.ndim, jac_p(self._f, p_, x_, self._rev_p), u_, diag, part
+        )
         return v_.detach().numpy()
 
     def lpu_x(
-        self, p: np.ndarray, x: np.ndarray, u: np.ndarray, diag: bool = False
+        self,
+        p: np.ndarray,
+        x: np.ndarray,
+        u: np.ndarray,
+        diag: bool = False,
+        part: bool = False,
     ) -> np.ndarray:
         p_ = torch.from_numpy(p)
         x_ = torch.from_numpy(x).requires_grad_(True)
         u_ = torch.from_numpy(u)
-        v_ = lpu_x(x_.ndim - 1, jac_x(self._f, p_, x_, self._rev_x), u_, diag)
+        v_ = lpu_x(
+            x_.ndim - 1, jac_x(self._f, p_, x_, self._rev_x), u_, diag, part
+        )
         return v_.detach().numpy()
 
     @property
