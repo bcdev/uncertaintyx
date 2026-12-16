@@ -216,6 +216,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
             w,
             R,
             u,
+            xticks="auto",
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"remote sensing reflectance "
             r"$R_{\mathrm{rs}}(\lambda)$ (sr$^{-1}$)",
@@ -240,6 +241,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
         fig = WaterClassLinePlot().plot(
             w[1:],
             e[:, 1, :],
+            xticks="auto",
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"elasticity "
             r"$\epsilon(C_{\mathrm{chl}}, R_{\mathrm{rs}}(\lambda))$",
@@ -264,6 +266,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
         fig = WaterClassLinePlot().plot(
             w[1:],
             e[:, 1, :],
+            xticks="auto",
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"elasticity "
             r"$\epsilon(C_{\mathrm{phy}}, R_{\mathrm{rs}}(\lambda))$",

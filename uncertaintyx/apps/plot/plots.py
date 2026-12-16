@@ -12,6 +12,11 @@ from matplotlib import pyplot as plt
 from ...plotting import Plotting
 
 
+def ticks(x: np.ndarray) -> tuple[Any, ...]:
+    """Returns tick marks."""
+    return tuple(x[(0,) * (x.ndim - 1)])
+
+
 class WaterClassLinePlot(Plotting):
     """A water class line plot."""
 
@@ -37,7 +42,7 @@ class WaterClassLinePlot(Plotting):
         ylabel: str | None = None,
         xrange: tuple[Any, Any] | None = None,
         yrange: tuple[Any, Any] | None = None,
-        xticks: tuple[Any, ...] | None = None,
+        xticks: tuple[Any, ...] | Literal["auto"] | None = None,
         yticks: tuple[Any, ...] | None = None,
         savefig: str | None = None,
     ):
@@ -75,11 +80,9 @@ class WaterClassLinePlot(Plotting):
             ax.set_xlim(xrange)
         if yrange:
             ax.set_ylim(yrange)
-        if xticks:
-            ax.set_xticks(xticks)
-        else:
-            ax.set_xticks(tuple(x))
-        if yticks:
+        if xticks is not None:
+            ax.set_xticks(xticks if xticks != "auto" else ticks(x))
+        if yticks is not None:
             ax.set_yticks(yticks)
         if savefig:
             fig.savefig(savefig, dpi=300)
@@ -157,9 +160,9 @@ class WaterClassScatterPlot(Plotting):
             ax.set_xlim(xrange)
         if yrange:
             ax.set_ylim(yrange)
-        if xticks:
+        if xticks is not None:
             ax.set_xticks(xticks)
-        if yticks:
+        if yticks is not None:
             ax.set_yticks(yticks)
         if savefig:
             fig.savefig(savefig, dpi=300)

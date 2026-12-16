@@ -16,6 +16,11 @@ from ..plotting import Plotting
 from ..tyx import Fitted
 
 
+def ticks(x: np.ndarray) -> tuple[Any, ...]:
+    """Returns tick marks."""
+    return tuple(x[(0,) * (x.ndim - 1)])
+
+
 class BernsteinBasisPlot(Plotting):
     """
     A plot to display bivariate Bernstein basis functions of a given degree.
@@ -168,7 +173,7 @@ class LinePlot(Plotting):
         ylabel: str | None = None,
         xrange: tuple[Any, Any] | None = None,
         yrange: tuple[Any, Any] | None = None,
-        xticks: Any | None = None,
+        xticks: Any | Literal["auto"] | None = None,
         yticks: Any | None = None,
         labels: list[str] | None = None,
         semilogx: bool = False,
@@ -208,8 +213,8 @@ class LinePlot(Plotting):
                     **style,
                     label=labels[k] if labels else None,
                 )
-        ax.legend(ncol=columns)
-
+        if labels:
+            ax.legend(ncol=columns)
         if title:
             ax.set_title(title)
         if xlabel:
@@ -221,15 +226,13 @@ class LinePlot(Plotting):
         if yrange:
             ax.set_ylim(yrange)
         if xticks is not None:
-            ax.set_xticks(xticks)
+            ax.set_xticks(xticks if xticks != "auto" else ticks(x))
         if yticks is not None:
             ax.set_yticks(yticks)
         if semilogx:
             ax.semilogx()
         if semilogy:
             ax.semilogy()
-        if not labels:
-            ax.get_legend().remove()
         if savefig:
             fig.savefig(savefig, dpi=300)
         plt.close(fig)
