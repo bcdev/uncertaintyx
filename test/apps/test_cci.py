@@ -348,7 +348,9 @@ class SamplingTest(unittest.TestCase):
         )
         self.assertIsInstance(fig, Figure)
 
-        budget = gum_uncertainty_budget(f, p, x, np.square(u_x), np.square(u_p))
+        budget = gum_uncertainty_budget(
+            f, p, x, np.square(u_x), np.square(u_p)
+        )
         self.assertIsNotNone(budget)
 
         proj = owt_projection(budget, owt)
