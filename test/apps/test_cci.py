@@ -7,7 +7,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from matplotlib.figure import Figure
 
+from uncertaintyx.apps.ocx import OCI
 from uncertaintyx.plot.plots import LinePlot
 from uncertaintyx.tyx import M
 
@@ -147,6 +149,8 @@ def gum_uncertainty_budget(
 
     def var(d: int, u: np.ndarray) -> np.ndarray:
         """Returns the variance elements of an uncertainty tensor."""
+        if u.ndim - 1 == d:
+            return u
         m = np.prod(u.shape[-d:], dtype=int)
         v = np.diagonal(u.reshape(-1, m, m), axis1=-2, axis2=-1)
         return v.reshape(u.shape[:-d])
@@ -158,7 +162,7 @@ def gum_uncertainty_budget(
     v_y_var_x_parts = model.lpu_x(p, x, v_x, part=True)
     v_y_tot_x_parts = model.lpu_x(p, x, u_x, part=True)
     v_y_cov_x_parts = v_y_tot_x_parts - v_y_var_x_parts
-    v_y_tot_p_parts = model.lpu_p(p, x, u_p, part=True)
+    v_y_tot_p_parts = model.lpu_p(p, u_p, x, part=True)
 
     dims_x = tuple(range(-d_x, 0))
     dims_p = tuple(range(-d_p, 0))
@@ -187,6 +191,33 @@ def gum_uncertainty_budget(
         "share_tot_p_parts": v_y_tot_p_parts / v_y_tot_expanded_p,
         "gamma": g,
     }
+
+
+def owt_projection(
+    budget: dict[str, np.ndarray], owt: np.ndarray
+) -> dict[str, dict[str, np.ndarray]]:
+    """
+    Decomposes an uncertainty budget into contributions per OWT water
+    class.
+
+    :param budget: The uncertainty budget per sample.
+    :param owt: The OWT water class membership score per sample.
+    :returns: The uncertainty budget per OWT water class.
+    """
+    w_sum = np.sum(owt, axis=0)
+
+    def weighted_stats(stats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        norm = np.expand_dims(w_sum, axis=tuple(range(1, stats.ndim)))
+        m = np.einsum("nk,n...->k...", owt, stats) / norm
+        s = np.einsum("nk,n...->k...", owt, np.square(stats)) / norm
+        return m, np.sqrt(np.maximum(s - np.square(m), 0.0))
+
+    owt_budget = {
+        k: dict(zip(("mean", "std"), weighted_stats(v)))
+        for k, v in budget.items()
+    }
+
+    return owt_budget
 
 
 class SamplingTest(unittest.TestCase):
@@ -238,7 +269,7 @@ class SamplingTest(unittest.TestCase):
                 "matchup_SIN_4km_daily_preselected.csv",
                 sep=";",
                 index=False,
-                float_format="%.6g",
+                float_format="%.8g",
             )
 
         rrs_names = [name for name in df.columns if name.startswith("rrs")]
@@ -291,6 +322,37 @@ class SamplingTest(unittest.TestCase):
             title=r"Water class distribution ($n = 1400$)",
             savefig="owt_hellinger_1400.png",
         )
+
+        f = OCI()
+        x = np.stack([wav[:, 1:], rrs[:, 1:]], axis=1)
+        u_x = np.stack(
+            [
+                np.broadcast_to(0.0, wav[:, 1:].shape),
+                np.asarray([[0.05, 0.05, 0.05, 0.10, 0.20]] * rrs[:, 1:]),
+            ],
+            axis=1,
+        )
+        p = f.prior()
+        u_p = np.broadcast_to(0.0, p.shape)
+
+        eps = f.eps_x(p, x)
+        fig = LinePlot().plot(
+            wav[:, 1:],
+            eps[:, 1, :],
+            xticks="auto",
+            xlabel=r"wavelength $\lambda$ (nm)",
+            ylabel=r"elasticity "
+            r"$\epsilon(C_{\mathrm{chl}}, R_{\mathrm{rs}}(\lambda))$",
+            title="OCI algorithm",
+            savefig="chlorophyll_elasticity_1400.png" if True else None,
+        )
+        self.assertIsInstance(fig, Figure)
+
+        budget = gum_uncertainty_budget(f, p, x, np.square(u_x), np.square(u_p))
+        self.assertIsNotNone(budget)
+
+        proj = owt_projection(budget, owt)
+        self.assertIsNotNone(proj)
 
 
 if __name__ == "__main__":
