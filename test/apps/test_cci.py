@@ -254,6 +254,7 @@ class SamplingTest(unittest.TestCase):
         LinePlot().plot(
             wav,
             rrs[:70],
+            xticks="auto",
             xlabel="wavelength (nm)",
             ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
             yrange=(0.0, 0.03),
@@ -263,6 +264,7 @@ class SamplingTest(unittest.TestCase):
         LinePlot().plot(
             wav,
             rrs,
+            xticks="auto",
             xlabel="wavelength (nm)",
             ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
             yrange=(0.0, 0.03),
@@ -272,20 +274,20 @@ class SamplingTest(unittest.TestCase):
         LinePlot().plot(
             cls,
             owt[:70],
+            xticks="auto",
             xlabel=r"water class $k$",
             ylabel=r"$w_k$",
             yrange=(0.0, 1.0),
-            xticks=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
             title=r"Water class distribution ($n = 70$)",
             savefig="owt_hellinger_70.png",
         )
         LinePlot().plot(
             cls,
             owt,
+            xticks="auto",
             xlabel=r"water class $k$",
             ylabel=r"$w_k$",
             yrange=(0.0, 1.0),
-            xticks=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
             title=r"Water class distribution ($n = 1400$)",
             savefig="owt_hellinger_1400.png",
         )
