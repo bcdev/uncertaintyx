@@ -47,25 +47,32 @@ def blend(bounds, chl_ci, chl_oc):
     :param chl_oc: The chlorophyll concentration (OCx).
     :returns: The blended chlorophyll concentration.
     """
+    width = bounds[1] - bounds[0]
     ti = bounds[1] - chl_ci
     tx = chl_ci - bounds[0]
-    return (chl_ci * ti + chl_oc * tx) / (bounds[1] - bounds[0])
+    return (chl_ci * ti + chl_oc * tx) / width
 
 
 @jax.jit
 def max_band_ratio(x):
-    """Returns the maximum band ratio."""
-    return jnp.nanmax(x[:-1]) / x[-1]
+    """
+    Returns the maximum band ratio as a tuple of ratio and
+    its band index.
+    """
+    i = jnp.nanargmax(x[:-1])
+    b = x[i] / x[-1]
+    return b, i
 
 
 @jax.jit
-def max_band_ratio_fuzzy(x, u):
+def max_band_ratio_fuzzy(x):
     """
     Returns the maximum band ratio as a tuple of ratios and
-    probabilistic weights.
+    their probabilistic weights.
     """
-    w = softmax(x[:-1], gumbel_uncertainty(u[:-1]))
-    b = jnp.where(w > 0.0, x[:-1], x[-1]) / x[-1]
+    r, u = x
+    w = softmax(r[:-1], gumbel_uncertainty(u[:-1]))
+    b = jnp.where(w > 0.0, r[:-1], r[-1]) / r[-1]
     return b, w
 
 
@@ -235,24 +242,29 @@ class OCx(ToM):
                 \in \mathbb{R}^{2 \times m}
 
             with remote sensing reflectance :math:`R_\mathrm{rs}(\lambda)`
-            and standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
-            the function inputs. If uncertainties are provided, blue-to-green
-            band ratio polynomials are weighted by the probability of the
-            maximum condition holding.
+            and standard uncertainties :math:`U_\mathrm{rs}(\lambda)`
+            quantifying the uncorrelated random component of radiometric
+            uncertainty be the function inputs.
+
+            If uncertainties are provided, logarithmic band ratio polynomials
+            are combined utilizing fuzzy logic.
 
             :param p: The parameters :math:`p \in \mathbb{R}^{5}`.
             :param x: The inputs :math:`x`.
             :returns: The chlorophyll concentration (mg m-3).
             """
             if x.ndim == 1:
-                b = max_band_ratio(x)
-                log_chl = jnp.polyval(p[::-1], jnp.log10(b))
-                chl = 10.0**log_chl
+                b, _ = max_band_ratio(x)
+                """
+                The band ratio.
+                """
+                chl = 10.0 ** jnp.polyval(p[::-1], jnp.log10(b))
             else:
-                R, U = x  # noqa: N806
-                b, w = max_band_ratio_fuzzy(R, U)
-                log_chl = jnp.polyval(p[::-1], jnp.log10(b))
-                chl = 10.0 ** jnp.dot(w, log_chl)
+                b, w = max_band_ratio_fuzzy(x)
+                """
+                All band ratios and their probabilistic weights.
+                """
+                chl = 10.0 ** jnp.dot(w, jnp.polyval(p[::-1], jnp.log10(b)))
             return chl
 
         super().__init__(f)
@@ -318,14 +330,6 @@ class OCI(ToM):
     for the blue, while the nearest waveband to 555 nm is used for
     the green, and the nearest waveband to 670 nm is used for the
     red.
-
-    The blending occurs when :class:`CI` is between, e.g.,
-    0.25-0.35 mg m-3, creating a smooth handover between :class:`CI`
-    (low chlorophyll specialist) and :class:`OCx` (baseline). The
-    blending uses normalized weights. Low :class:`CI` values favour
-    :class:`CI` while high :class:`CI` values favour :class:`OCx` through
-    self-weighting. A quadratic term creates curvature that eliminates
-    boundary discontinuities while :class:`CI` acts as regime detector.
     """
 
     def __init__(self, as_log10: bool = False, b: Literal[0, 1] = 0):
@@ -363,8 +367,9 @@ class OCI(ToM):
                 \in \mathbb{R}^{3 \times m}
 
             with remote sensing reflectance :math:`R_\mathrm{rs}(\lambda)`
-            and standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
-            the function inputs.
+            and standard uncertainties :math:`U_\mathrm{rs}(\lambda)`
+            quantifying the uncorrelated random component of radiometric
+            uncertainty be the function inputs.
 
             :param p: The parameters :math:`p \in \mathbb{R}^{k}`.
             :param x: The inputs :math:`x`.
@@ -372,15 +377,30 @@ class OCI(ToM):
             """
 
             p_ci, p_oc = p[2:4], p[4:9]
+            """
+            The CI and OCx parameters.
+            """
             x_ci, x_oc = x[:, [b, -2, -1]], jnp.squeeze(x[1:, 0:-1])
-
-            chl_ci = ci.f(p_ci, x_ci)
-            chl_oc = oc.f(p_oc, x_oc)
+            """
+            The CI and OCx inputs.
+            """
+            chl_ci, chl_oc = ci.f(p_ci, x_ci), oc.f(p_oc, x_oc)
+            """
+            The CI and OCx chlorophyll concentrations.
+            """
             chl = jnp.where(
                 chl_ci < p[0],
                 chl_ci,
                 jnp.where(chl_ci > p[1], chl_oc, blend(p, chl_ci, chl_oc)),
             )
+            """
+            The blended chlorophyll concentration.
+            
+            Blending occurs when CI is between 0.25 and 0.35 mg m-3,
+            creating a continuous handover between CI (low chlorophyll
+            specialist) and OCx (baseline). CI acts as regime detector.
+            Low CI values favour CI while high CI values favour OCx.
+            """
             return jnp.log10(chl) if as_log10 else chl
 
         super().__init__(f)
@@ -407,10 +427,10 @@ class OCI(ToM):
         | None = None,
     ) -> np.ndarray:
         """
-        Returns the OCX/CI default parameter values.
+        Returns the OCI default parameter values.
 
         Elements ``[0:2]`` refer to the blending, elements ``[2:4]``
-        refer to CI, and elements ``[4:9]`` refer to OC4. The default
+        refer to CI, and elements ``[4:9]`` refer to OCx. The default
         OCX parameter set returned is for SeaWiFS.
         """
         return np.concatenate(
