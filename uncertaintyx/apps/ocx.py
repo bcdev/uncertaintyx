@@ -83,7 +83,9 @@ def maybe_adjust(g, G, U):  # noqa: N806
     """
 
     def adjust(coefficients):
-        """Adjusts remote sensing reflectance."""
+        """
+        Adjusts remote sensing reflectance utilizing fuzzy logic.
+        """
         t, a, b, c, d = coefficients
         return fuzzy_gt(t - G, 10.0 ** (a * jnp.log10(G) - b), c * G - d, U)
 
@@ -132,8 +134,8 @@ class CI(ToM):
             Let :math:`p = (a_0, a_1) \in \mathbb{R}^{2}` be the model
             parameters and let :math:`\lambda = (\lambda_\mathrm{b},
             \lambda_\mathrm{g}, \lambda_\mathrm{r}) \in \mathbb{R}^{3}`
-            denote the central wavelengths of wavebands in the blue,
-            green and red, respectively. Further let either
+            denote the central wavelengths (nm) of wavebands in the
+            blue, green and red, respectively. Further let either
 
             .. math::
                 x = (\lambda, R_\mathrm{rs}(\lambda))
@@ -147,26 +149,46 @@ class CI(ToM):
 
             with remote sensing reflectance :math:`R_\mathrm{rs}(\lambda)`
             and standard uncertainties :math:`U_\mathrm{rs}(\lambda)` be
-            the function inputs. If uncertainties are provided, green band
-            remote sensing reflectance corrections are weighted by the
-            probability of the correction threshold condition holding.
+            the function inputs. If uncertainties are provided, the green
+            band remote sensing reflectance correction uses fuzzy logic.
 
             :param p: The parameters :math:`p \in \mathbb{R}^{2}`.
             :param x: The inputs :math:`x`.
             :returns: The chlorophyll concentration (mg m-3).
             """
-            a0, a1 = p
             b = x[0, 0]
+            """
+            The central wavelength (nm) of the 443 nm proxy waveband.
+            """
             g = x[0, 1]
+            """
+            The central wavelength (nm) of the 555 nm proxy waveband.
+            """
             r = x[0, 2]
+            """
+            The central wavelength (nm) of the 670 nm proxy waveband.
+            """
             B = x[1, 0]  # noqa: N806
+            """
+            The remote sensing reflectance in the 443 nm proxy waveband.
+            """
             G = maybe_adjust(  # noqa: N806
                 g, x[1, 1], x[2, 1] if x.shape[0] == 3 else 0.0
             )
+            """
+            The remote sensing reflectance in the 555 nm proxy waveband,
+            possibly adjusted to exactly 555 nm.
+            """
             R = x[1, 2]  # noqa: N806
-            c = G - (B + (R - B) * (g - b) / (r - b))
+            """
+            The remote sensing reflectance in the 670 nm proxy waveband.
+            """
+            a0, a1 = p
+            """The parameters."""
 
-            return 10.0 ** (a0 + a1 * c)
+            return 10.0 ** (
+                a0 + a1 * (G - (B + (R - B) * (555.0 - b) / (r - b)))
+            )
 
         super().__init__(f)
 
