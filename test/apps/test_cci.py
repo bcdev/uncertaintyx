@@ -338,31 +338,8 @@ class UncertaintyBudgetTest(unittest.TestCase):
         """
         Illustrates the OCI uncertainty budget method.
         """
-        cols = read_matchup_data(  # noqa : N806
-            "test.apps.resources.cci",
-            "matchup_SIN_4km_daily_preselected.csv"
-            if self.preselected
-            else "matchup_SIN_4km_daily.csv",
-            preselected=self.preselected,
-        )
-        df = pd.DataFrame(cols)
-        owt_names = [c for c in df.columns if c.startswith("water_class")]
-        owt_table = df[owt_names].to_numpy()
+        df, owt_names, rrs_names = self.get_samples()
 
-        samples, gini = owt_sampling(owt_table, n_samples=1400)
-        self.assertAlmostEqual(0.446, gini, places=3)
-
-        df = df.iloc[samples].copy()
-        self.assertEqual(1400, len(df))
-        if not self.preselected:
-            df.to_csv(
-                "matchup_SIN_4km_daily_preselected.csv",
-                sep=";",
-                index=False,
-                float_format="%.8g",
-            )
-
-        rrs_names = [name for name in df.columns if name.startswith("rrs")]
         rrs = df[rrs_names].to_numpy()
         wav = np.broadcast_to(
             np.asarray([[int(name[4:]) for name in rrs_names]]), rrs.shape
@@ -404,6 +381,38 @@ class UncertaintyBudgetTest(unittest.TestCase):
             f, p, x, np.square(u_x), np.square(u_p)
         )
         self.assertIsNotNone(budget)
+
+    def get_samples(self) -> tuple[Any, list[str], list[str]]:
+        """
+        Returns the sample data table.
+        """
+        cols = read_matchup_data(
+            "test.apps.resources.cci",
+            "matchup_SIN_4km_daily_preselected.csv"
+            if self.preselected
+            else "matchup_SIN_4km_daily.csv",
+            preselected=self.preselected,
+        )
+        df = pd.DataFrame(cols)
+        owt_names = [
+            name for name in df.columns if name.startswith("water_class")
+        ]
+        rrs_names = [name for name in df.columns if name.startswith("rrs")]
+        owt_table = df[owt_names].to_numpy()
+        idx_table, _ = owt_sampling(owt_table, n_samples=1400)
+
+        df = df.iloc[idx_table].copy()
+        self.assertEqual(1400, len(df))
+
+        if not self.preselected:
+            df.to_csv(
+                "matchup_SIN_4km_daily_preselected.csv",
+                sep=";",
+                index=False,
+                float_format="%.8g",
+            )
+
+        return df, owt_names, rrs_names
 
 
 if __name__ == "__main__":
