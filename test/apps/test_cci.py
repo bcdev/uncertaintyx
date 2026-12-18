@@ -399,9 +399,17 @@ class UncertaintyBudgetTest(unittest.TestCase):
         ]
         rrs_names = [name for name in df.columns if name.startswith("rrs")]
         owt_table = df[owt_names].to_numpy()
-        idx_table, _ = owt_sampling(owt_table, n_samples=1400)
+        idx_table, gini = owt_sampling(owt_table, n_samples=1400)
+        """
+        Selected sample indices and the gini index.
+        
+        We do not need to sample from the preselected samples, but
+        we want the gini index, which we use as a hash to test.
+        """
+        self.assertAlmostEqual(0.446, gini, places=3)
 
         df = df.iloc[idx_table].copy()
+        """The data frame of selected samples."""
         self.assertEqual(1400, len(df))
 
         if not self.preselected:
