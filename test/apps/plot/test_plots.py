@@ -247,7 +247,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
             r"$\epsilon(C_{\mathrm{chl}}, R_{\mathrm{rs}}(\lambda))$",
             yrange=(-12.0, 12.0),
             title="OCI algorithm",
-            savefig="chlorophyll_elasticity.png" if True else None,
+            savefig="chlorophyll_elasticity.png" if False else None,
         )
         self.assertIsNotNone(fig)
 
@@ -272,7 +272,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
             r"$\epsilon(C_{\mathrm{phy}}, R_{\mathrm{rs}}(\lambda))$",
             yrange=(-12.0, 12.0),
             title="Combined Maranon et al. (2014) and OCI algorithm",
-            savefig="phytoplankton_elasticity.png" if True else None,
+            savefig="phytoplankton_elasticity.png" if False else None,
         )
         self.assertIsNotNone(fig)
 
@@ -310,7 +310,7 @@ class WaterClassScatterPlotTest(unittest.TestCase):
             xlabel=r"$R_{\mathrm{rs}}(443~\text{nm})$ (sr$^{-1}$)",
             ylabel=r"$\log_{10} C_{\mathrm{chl}}$ (mg m$^{-3}$)",
             title="OCI algorithm",
-            savefig="chlorophyll_uncertainty.png" if True else None,
+            savefig="chlorophyll_uncertainty.png" if False else None,
         )
         self.assertIsNotNone(fig)
 
@@ -347,7 +347,7 @@ class WaterClassScatterPlotTest(unittest.TestCase):
             xlabel=r"$\log_{10} C_{\mathrm{chl}}$ (mg m$^{-3}$)",
             ylabel=r"$\log_{10} C_{\mathrm{phy}}$ (mg C m$^{-3}$)",
             title="Combined Maranon et al. (2014) and OCI algorithm",
-            savefig="phytoplankton_uncertainty.png" if True else None,
+            savefig="phytoplankton_uncertainty.png" if False else None,
         )
         self.assertIsNotNone(fig)
 
