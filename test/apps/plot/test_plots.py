@@ -235,7 +235,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
 
         f = OCI()
         x = np.stack([W[:, 1:], R[:, 1:], U], axis=1)
-        p = f.prior(preset="OC4_MERIS")
+        p = f.prior(preset="OC4_OLCI")
         e = f.eps_x(p, x)
 
         fig = WaterClassLinePlot().plot(
@@ -245,7 +245,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"elasticity "
             r"$\epsilon(C_{\mathrm{chl}}, R_{\mathrm{rs}}(\lambda))$",
-            yrange=(-4.5, 4.5),
+            yrange=(-12.0, 12.0),
             title="OCI algorithm",
             savefig="chlorophyll_elasticity.png" if True else None,
         )
@@ -260,7 +260,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
 
         f = MaranonOCI()
         x = np.stack([W[:, 1:], R[:, 1:], U], axis=1)
-        p = f.prior(preset="OC4_MERIS")
+        p = f.prior(preset="OC4_OLCI")
         e = f.eps_x(p, x)
 
         fig = WaterClassLinePlot().plot(
@@ -270,7 +270,7 @@ class WaterClassLinePlotTest(unittest.TestCase):
             xlabel=r"wavelength $\lambda$ (nm)",
             ylabel=r"elasticity "
             r"$\epsilon(C_{\mathrm{phy}}, R_{\mathrm{rs}}(\lambda))$",
-            yrange=(-4.5, 4.5),
+            yrange=(-12.0, 12.0),
             title="Combined Maranon et al. (2014) and OCI algorithm",
             savefig="phytoplankton_elasticity.png" if True else None,
         )
@@ -293,7 +293,7 @@ class WaterClassScatterPlotTest(unittest.TestCase):
             [np.broadcast_to(0.0, (M, 5)), U, np.broadcast_to(0.0, (M, 5))],
             axis=1,
         )
-        p = f_oc.prior(preset="OC4_MERIS")
+        p = f_oc.prior(preset="OC4_OLCI")
         x_rs = x[:, 1, 0]
         y_oc = f_oc.eval(p, x)
 
@@ -328,7 +328,7 @@ class WaterClassScatterPlotTest(unittest.TestCase):
             [np.broadcast_to(0.0, (M, 5)), U, np.broadcast_to(0.0, (M, 5))],
             axis=1,
         )
-        p = f_pc.prior(preset="OC4_MERIS")
+        p = f_pc.prior(preset="OC4_OLCI")
         y_oc = f_oc.eval(p, x)
         y_pc = f_pc.eval(p, x)
 

@@ -23,13 +23,18 @@ class WaterClassLinePlot(Plotting):
     def __init__(
         self,
         context: Literal["paper", "notebook", "talk", "poster"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
         Creates a new line plot.
 
         :param context: The plot context.
+        :param style: The plot style.
         """
         self._context = context
+        self._style = style
 
     def plot(
         self,
@@ -50,23 +55,24 @@ class WaterClassLinePlot(Plotting):
         Plots the data supplied as arguments.
         """
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(style=self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
-        styles = list(
-            cycler("linestyle", self._styles) * cycler("color", self._colors)
+        line_styles = list(
+            cycler("linestyle", self._line_styles)
+            * cycler("color", self._line_colors)
         )
 
         fig, ax = plt.subplots()
         if u is not None:
             for k, (y_, u_) in enumerate(zip(y, u)):
-                style = styles[k]
+                style = line_styles[k]
                 ax.plot(x, y_, **style, marker="|", label=f"class {k + 1}")
                 ax.fill_between(x, y_, y_ + u_, **style, alpha=0.3)
                 ax.fill_between(x, y_, y_ - u_, **style, alpha=0.3)
         else:
             for k, y_ in enumerate(y):
-                style = styles[k]
+                style = line_styles[k]
                 ax.plot(x, y_, **style, marker="|", label=f"class {k + 1}")
         ax.legend(ncol=3)
 
@@ -91,12 +97,12 @@ class WaterClassLinePlot(Plotting):
         return fig
 
     @property
-    def _colors(self) -> List[Any]:
+    def _line_colors(self) -> List[Any]:
         """Returns a list of colours available."""
         return sns.color_palette("colorblind")
 
     @property
-    def _styles(self) -> list[str]:
+    def _line_styles(self) -> list[str]:
         """Returns a list of line styles available."""
         return ["-", "--", ":", "-."]
 
@@ -107,13 +113,18 @@ class WaterClassScatterPlot(Plotting):
     def __init__(
         self,
         context: Literal["paper", "notebook", "talk", "poster"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
-        Creates a new line plot.
+        Creates a new scatter plot.
 
         :param context: The plot context.
+        :param style: The plot style.
         """
         self._context = context
+        self._style = style
 
     def plot(
         self,
@@ -135,7 +146,7 @@ class WaterClassScatterPlot(Plotting):
         Plots the data supplied as arguments.
         """
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
         styles = list(

@@ -29,13 +29,18 @@ class BernsteinBasisPlot(Plotting):
     def __init__(
         self,
         context: Literal["paper", "notebook"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
         Creates a new plot.
 
         :param context: The plot context.
+        :param style: The plot style.
         """
         self._context = context
+        self._style = style
 
     # noinspection PyUnresolvedReferences,PyTypeChecker
     def plot(
@@ -64,7 +69,7 @@ class BernsteinBasisPlot(Plotting):
             return c
 
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(style=self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
         n = degree + 1
@@ -154,13 +159,18 @@ class LinePlot(Plotting):
     def __init__(
         self,
         context: Literal["paper", "notebook", "talk", "poster"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
         Creates a new line plot.
 
         :param context: The plot context.
+        :param style: The plot style.
         """
         self._context = context
+        self._style = style
 
     def plot(
         self,
@@ -179,26 +189,30 @@ class LinePlot(Plotting):
         semilogx: bool = False,
         semilogy: bool = False,
         columns: int = 3,
+        markers_only: bool = False,
         savefig: str | None = None,
     ):
         """
         Plots the data supplied as arguments.
         """
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(style=self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
-        styles = list(
-            cycler("linestyle", self._styles) * cycler("color", self._colors)
+        line_styles = list(
+            cycler("marker", ["o"] if markers_only else ["none"])
+            * cycler("linestyle", ["none"] if markers_only else "-")
+            * cycler("color", self._line_colors)
         )
         fig, ax = plt.subplots()
         if u is not None:
             for k, (x_, y_, u_) in enumerate(zip(x, y, u)):
-                style = styles[k]
+                style = line_styles[k]
                 ax.plot(
                     x_,
                     y_,
                     **style,
+                    apha=0.5,
                     label=labels[k] if labels else None,
                 )
                 if u_ is not None:
@@ -206,11 +220,12 @@ class LinePlot(Plotting):
                     ax.fill_between(x_, y_, y_ - u_, **style, alpha=0.3)
         else:
             for k, (x_, y_) in enumerate(zip(x, y)):
-                style = styles[k % len(styles)]
+                style = line_styles[k % len(line_styles)]
                 ax.plot(
                     x_,
                     y_,
                     **style,
+                    alpha=0.5,
                     label=labels[k] if labels else None,
                 )
         if labels:
@@ -240,12 +255,12 @@ class LinePlot(Plotting):
         return fig
 
     @property
-    def _colors(self) -> List[Any]:
-        """Returns a list of colours available."""
+    def _line_colors(self) -> List[Any]:
+        """Returns a list of line colours available."""
         return sns.color_palette("colorblind")
 
     @property
-    def _styles(self) -> list[str]:
+    def _line_styles(self) -> list[str]:
         """Returns a list of line styles available."""
         return ["-", "--", ":", "-."]
 
@@ -256,13 +271,18 @@ class MatrixPlot(Plotting):
     def __init__(
         self,
         context: Literal["paper", "notebook", "talk", "poster"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
-        Creates a new regression plot.
+        Creates a new matrix plot.
 
         :param context: The plot context.
+        :param style: The plot style.
         """
         self._context = context
+        self._style = style
 
     def plot(
         self,
@@ -284,7 +304,7 @@ class MatrixPlot(Plotting):
     ) -> Figure:
         """Plots a matrix."""
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(style=self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
         fig, ax = plt.subplots()
@@ -349,15 +369,20 @@ class RegressionPlot(Plotting):
         self,
         result: Fitted,
         context: Literal["paper", "notebook", "talk", "poster"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
         Creates a new regression plot.
 
         :param result: The regression result.
         :param context: The plot context.
+        :param context: The plot style.
         """
         self._result = result
         self._context = context
+        self._style = style
 
     @property
     def _colors(self) -> List[Any]:
@@ -382,7 +407,7 @@ class RegressionPlot(Plotting):
         Plots the regression result along with data supplied as arguments.
         """
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(style=self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
         fig, ax = plt.subplots()
@@ -443,36 +468,75 @@ class ScatterPlot(Plotting):
     def __init__(
         self,
         context: Literal["paper", "notebook", "talk", "poster"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
         Creates a new scatter plot.
 
         :param context: The plot context.
+        :param context: The plot style.
         """
         self._context = context
+        self._style = style
 
     def plot(
         self,
-        x: np.ndarray,
-        y: np.ndarray,
+        x: list[np.ndarray] | np.ndarray,
+        y: list[np.ndarray] | np.ndarray,
         *,
         title: str | None = None,
         xlabel: str | None = None,
         ylabel: str | None = None,
         xrange: tuple[Any, Any] | None = None,
         yrange: tuple[Any, Any] | None = None,
+        xticks: tuple[Any, ...] | None = None,
+        yticks: tuple[Any, ...] | None = None,
+        labels: tuple[str, ...] | None = None,
+        semilogx: bool = False,
+        semilogy: bool = False,
+        columns: int = 3,
         savefig: str | None = None,
     ):
         """
         Plots the data supplied as arguments.
         """
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(style=self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
-        fig, ax = plt.subplots()
-        ax.scatter(x, y, s=1)
+        styles = list(
+            cycler("linestyle", self._styles) * cycler("color", self._colors)
+        )
 
+        fig, ax = plt.subplots()
+        if isinstance(y, np.ndarray) and y.ndim == 1:
+            ax.scatter(x, y, s=2, alpha=0.5)
+        elif isinstance(x, np.ndarray) and x.ndim == 1:
+            for k, y_ in enumerate(y):
+                style = styles[k]
+                ax.scatter(
+                    x,
+                    y_,
+                    **style,
+                    label=labels[k] if labels else None,
+                    s=2,
+                    alpha=0.5,
+                )
+        else:
+            for k, (x_, y_) in enumerate(zip(x, y)):
+                style = styles[k]
+                ax.scatter(
+                    x_,
+                    y_,
+                    **style,
+                    label=labels[k] if labels else None,
+                    s=2,
+                    alpha=0.5,
+                )
+        if labels:
+            ax.legend(ncol=columns)
         if title:
             ax.set_title(title)
         if xlabel:
@@ -483,11 +547,29 @@ class ScatterPlot(Plotting):
             ax.set_xlim(xrange)
         if yrange:
             ax.set_ylim(yrange)
+        if xticks is not None:
+            ax.set_xticks(xticks if xticks != "auto" else ticks(x))
+        if yticks is not None:
+            ax.set_yticks(yticks)
+        if semilogx:
+            ax.semilogx()
+        if semilogy:
+            ax.semilogy()
         if savefig:
             fig.savefig(savefig, dpi=300)
         plt.close(fig)
 
         return fig
+
+    @property
+    def _colors(self) -> List[Any]:
+        """Returns a list of colours available."""
+        return sns.color_palette("colorblind")
+
+    @property
+    def _styles(self) -> list[str]:
+        """Returns a list of line styles available."""
+        return ["-", "--", ":", "-."]
 
 
 class TrendPlot(Plotting):
@@ -497,15 +579,20 @@ class TrendPlot(Plotting):
         self,
         result: Fitted,
         context: Literal["paper", "notebook", "talk", "poster"] = "paper",
+        style: Literal[
+            "white", "dark", "whitegrid", "darkgrid", "ticks"
+        ] = "ticks",
     ):
         """
         Creates a new regression plot.
 
         :param result: The regression result.
         :param context: The plot context.
+        :param style: The plot style.
         """
         self._result = result
         self._context = context
+        self._style = style
 
     @property
     def _colors(self) -> List[Any]:
@@ -532,7 +619,7 @@ class TrendPlot(Plotting):
         Plots the regression result along with data supplied as arguments.
         """
         sns.set_theme(context=self._context)
-        sns.set_style("ticks")
+        sns.set_style(style=self._style)
         sns.set_palette(sns.color_palette("colorblind"))
 
         fig, ax = plt.subplots(figsize=(12, 5))
