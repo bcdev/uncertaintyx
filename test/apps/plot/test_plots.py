@@ -287,7 +287,7 @@ class WaterClassScatterPlotTest(unittest.TestCase):
             [[0.05, 0.05, 0.05, 0.10, 0.20]] * R[:, 1:]
         )
 
-        f_oc = OCI(True)
+        f_oc = OCI(as_log10=True)
         x = np.stack([W[:, 1:], R[:, 1:], U], axis=1)
         u = np.stack(
             [np.broadcast_to(0.0, (M, 5)), U, np.broadcast_to(0.0, (M, 5))],
@@ -321,8 +321,8 @@ class WaterClassScatterPlotTest(unittest.TestCase):
             [[0.05, 0.05, 0.05, 0.10, 0.20]] * R[:, 1:]
         )
 
-        f_oc = OCI(True)
-        f_pc = MaranonOCI(True)
+        f_oc = OCI(as_log10=True)
+        f_pc = MaranonOCI(as_log10=True)
         x = np.stack([W[:, 1:], R[:, 1:], U], axis=1)
         u = np.stack(
             [np.broadcast_to(0.0, (M, 5)), U, np.broadcast_to(0.0, (M, 5))],

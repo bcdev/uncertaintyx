@@ -7,10 +7,10 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from matplotlib.figure import Figure
 
 from uncertaintyx.apps.ocx import OCI
 from uncertaintyx.plot.plots import LinePlot
+from uncertaintyx.plot.plots import ScatterPlot
 from uncertaintyx.tyx import M
 
 
@@ -193,34 +193,120 @@ def gum_uncertainty_budget(
     }
 
 
-def owt_projection(
-    budget: dict[str, np.ndarray], owt: np.ndarray
-) -> dict[str, dict[str, np.ndarray]]:
+def plot_rrs_distribution(wav: np.ndarray, rrs: np.ndarray):
     """
-    Decomposes an uncertainty budget into contributions per OWT water
-    class.
-
-    :param budget: The uncertainty budget per sample.
-    :param owt: The OWT water class membership score per sample.
-    :returns: The uncertainty budget per OWT water class.
+    Plots the remote sensing reflectance for the selected 1400 samples.
     """
-    w_sum = np.sum(owt, axis=0)
+    LinePlot().plot(
+        wav,
+        rrs[:70],
+        xticks="auto",
+        xlabel="wavelength (nm)",
+        ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
+        yrange=(-0.001, 0.031),
+        title=r"Remote sensing reflectance distribution (70 samples)",
+        savefig="hellinger_rrs_70.png",
+    )
+    LinePlot().plot(
+        wav,
+        rrs,
+        xticks="auto",
+        xlabel="wavelength (nm)",
+        ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
+        yrange=(-0.001, 0.031),
+        title=r"Remote sensing reflectance distribution (1400 samples)",
+        savefig="hellinger_rrs.png",
+    )
 
-    def weighted_stats(stats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        norm = np.expand_dims(w_sum, axis=tuple(range(1, stats.ndim)))
-        m = np.einsum("nk,n...->k...", owt, stats) / norm
-        s = np.einsum("nk,n...->k...", owt, np.square(stats)) / norm
-        return m, np.sqrt(np.maximum(s - np.square(m), 0.0))
 
-    owt_budget = {
-        k: dict(zip(("mean", "std"), weighted_stats(v)))
-        for k, v in budget.items()
-    }
+def plot_owt_distribution(cls: np.ndarray, owt: np.ndarray):
+    """
+    Plots the OWT class membership for the selected 1400 samples.
+    """
+    LinePlot(style="whitegrid").plot(
+        cls,
+        np.sqrt(owt[:70]),
+        xticks="auto",
+        xlabel=r"water class $k$",
+        ylabel=r"$\sqrt{w_k}$",
+        title=r"Water class distribution (70 samples)",
+        markers_only=True,
+        savefig="hellinger_owt_70.png",
+    )
+    LinePlot(style="whitegrid").plot(
+        cls,
+        np.sqrt(owt),
+        xticks="auto",
+        xlabel=r"water class $k$",
+        ylabel=r"$\sqrt{w_k}$",
+        title=r"Water class distribution (1400 samples)",
+        markers_only=True,
+        savefig="hellinger_owt.png",
+    )
 
-    return owt_budget
+
+def plot_oci_elasticity_vs_chl(
+    wav: np.ndarray, chl: np.ndarray, eps: np.ndarray
+):
+    """
+    Plots the OCI elasticity for the selected 1400 samples.
+    """
+    chl_axis_label = r"$C_{\mathrm{chl}}$ (mg m$^{-3}$)"
+    eps_axis_label = (
+        r"elasticity "
+        r"$\epsilon(C_{\mathrm{chl}}, R_{\mathrm{rs}}(\lambda))$"
+    )
+    wav_axis_label = r"wavelength $\lambda$ (nm)"
+
+    legend_labels = tuple([rf"$\lambda = {x}$ nm" for x in wav[0]])
+    """The legend labels for every channel."""
+    eps_squared_sum = np.sum(eps.T**2, axis=0)
+    """The sum of squared sensitivities (all channels)."""
+
+    LinePlot().plot(
+        wav,
+        eps,
+        xlabel=wav_axis_label,
+        ylabel=eps_axis_label,
+        yrange=(-12.0, 12.0),
+        title="OCI algorithm",
+        xticks="auto",
+        savefig="oci_elasticity.png" if True else None,
+    )
+    ScatterPlot().plot(
+        chl,
+        eps.T,
+        xlabel=chl_axis_label,
+        ylabel=eps_axis_label,
+        yrange=(-12.0, 12.0),
+        labels=legend_labels,
+        title="OCI algorithm",
+        semilogx=True,
+        savefig="oci_elasticity_vs_chl.png" if True else None,
+    )
+    ScatterPlot().plot(
+        chl,
+        np.sqrt(eps_squared_sum),
+        xlabel=chl_axis_label,
+        ylabel=r"elasticity magnitude",
+        title="OCI algorithm",
+        semilogx=True,
+        savefig="oci_elasticity_magnitude_vs_chl.png" if True else None,
+    )
+    ScatterPlot().plot(
+        chl,
+        eps.T**2 / eps_squared_sum,
+        xlabel=chl_axis_label,
+        ylabel=r"relative variance",
+        yrange=(-0.05, 1.05),
+        labels=legend_labels,
+        title="OCI algorithm",
+        semilogx=True,
+        savefig="oci_variance_relative_vs_chl.png" if True else None,
+    )
 
 
-class SamplingTest(unittest.TestCase):
+class UncertaintyBudgetTest(unittest.TestCase):
     """Tests sample selection from an OC CCI matchup data table."""
 
     preselected = True
@@ -230,7 +316,9 @@ class SamplingTest(unittest.TestCase):
     """
 
     def test_owt_sampling(self):
-
+        """
+        Tests the OWT sampling method.
+        """
         table = np.array(
             [
                 [0.90, 0.00, 0.00],
@@ -246,8 +334,10 @@ class SamplingTest(unittest.TestCase):
         self.assertEqual(3, samples[2])
         self.assertAlmostEqual(1.0 / 3.0, gini)
 
-    @unittest.skip
-    def test_sampling(self):
+    def test_oci_uncertainty_budget(self):
+        """
+        Illustrates the OCI uncertainty budget method.
+        """
         cols = read_matchup_data(  # noqa : N806
             "test.apps.resources.cci",
             "matchup_SIN_4km_daily_preselected.csv"
@@ -282,79 +372,38 @@ class SamplingTest(unittest.TestCase):
             np.asarray([[int(name[11:]) for name in owt_names]]), owt.shape
         )
 
-        LinePlot().plot(
-            wav,
-            rrs[:70],
-            xticks="auto",
-            xlabel="wavelength (nm)",
-            ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
-            yrange=(0.0, 0.03),
-            title=r"Remote sensing reflectance distribution ($n = 70$)",
-            savefig="rrs_hellinger_70.png",
-        )
-        LinePlot().plot(
-            wav,
-            rrs,
-            xticks="auto",
-            xlabel="wavelength (nm)",
-            ylabel=r"$R_{\mathrm{rs}}$ (sr$^{-1}$)",
-            yrange=(0.0, 0.03),
-            title=r"Remote sensing reflectance distribution ($n = 1400$)",
-            savefig="rrs_hellinger_1400.png",
-        )
-        LinePlot().plot(
-            cls,
-            owt[:70],
-            xticks="auto",
-            xlabel=r"water class $k$",
-            ylabel=r"$w_k$",
-            yrange=(0.0, 1.0),
-            title=r"Water class distribution ($n = 70$)",
-            savefig="owt_hellinger_70.png",
-        )
-        LinePlot().plot(
-            cls,
-            owt,
-            xticks="auto",
-            xlabel=r"water class $k$",
-            ylabel=r"$w_k$",
-            yrange=(0.0, 1.0),
-            title=r"Water class distribution ($n = 1400$)",
-            savefig="owt_hellinger_1400.png",
-        )
+        plot_rrs_distribution(wav, rrs)
+        plot_owt_distribution(cls, owt)
 
         f = OCI()
-        x = np.stack([wav[:, 1:], rrs[:, 1:]], axis=1)
+        x = np.stack(
+            [
+                wav[:, 1:],
+                rrs[:, 1:],
+                [[0.05, 0.05, 0.05, 0.10, 0.20]] * rrs[:, 1:],
+            ],
+            axis=1,
+        )
         u_x = np.stack(
             [
                 np.broadcast_to(0.0, wav[:, 1:].shape),
                 np.asarray([[0.05, 0.05, 0.05, 0.10, 0.20]] * rrs[:, 1:]),
+                np.broadcast_to(0.0, rrs[:, 1:].shape),
             ],
             axis=1,
         )
-        p = f.prior()
+        p = f.prior(preset="OC4_OLCI")
         u_p = np.broadcast_to(0.0, p.shape)
 
+        chl = f.eval(p, x)
         eps = f.eps_x(p, x)
-        fig = LinePlot().plot(
-            wav[:, 1:],
-            eps[:, 1, :],
-            xticks="auto",
-            xlabel=r"wavelength $\lambda$ (nm)",
-            ylabel=r"elasticity "
-            r"$\epsilon(C_{\mathrm{chl}}, R_{\mathrm{rs}}(\lambda))$",
-            title="OCI algorithm",
-            savefig="chlorophyll_elasticity_1400.png" if True else None,
-        )
-        self.assertIsInstance(fig, Figure)
+
+        plot_oci_elasticity_vs_chl(wav[:, 1:], chl, eps[:, 1, :])
 
         budget = gum_uncertainty_budget(
             f, p, x, np.square(u_x), np.square(u_p)
         )
         self.assertIsNotNone(budget)
-
-        proj = owt_projection(budget, owt)
-        self.assertIsNotNone(proj)
 
 
 if __name__ == "__main__":
