@@ -496,7 +496,7 @@ class ScatterPlot(Plotting):
         labels: tuple[str, ...] | None = None,
         semilogx: bool = False,
         semilogy: bool = False,
-        columns: int = 3,
+        columns: int = 1,
         savefig: str | None = None,
     ):
         """
