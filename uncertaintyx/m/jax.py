@@ -223,7 +223,7 @@ def eps_p(
     :param rev: Use reverse mode.
     :returns: :math:`(E_p f)(p, X) \in \mathbb{R}^{M \times n \times k}`.
     """
-    return jax.vmap(make_eps_x(f, rev), in_axes=(None, 0))(p, x)
+    return jax.vmap(make_eps_p(f, rev), in_axes=(None, 0))(p, x)
 
 
 @jax.jit(static_argnums=(0, 3))
